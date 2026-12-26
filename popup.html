@@ -604,13 +604,14 @@
           <div class="row">
             <label class="row-label" for="syncExactInput" data-i18n="syncExactLabel">Exact offset (s)</label>
             <span class="sync-exact-wrap">
-              <input type="number" id="syncExactInput" class="sync-exact-input" min="-600" max="600" step="0.1" value="0.0" />
+              <input type="number" id="syncExactInput" class="sync-exact-input" min="-60" max="60" step="0.1" value="0.0" />
               <span class="row-value">s</span>
             </span>
           </div>
           <div class="sync-status-line" id="syncTrackStatus" data-i18n="syncTrackWaiting">Turn on CC subtitles in player to sync</div>
         </section>
         <button type="button" class="clear-btn sync-reset-btn" id="syncResetBtn" data-i18n="syncReset" disabled>Reset to 0.0s</button>
+        <button type="button" class="text-btn" id="syncResetPosBtn" data-i18n="syncResetPos" style="display:none;">Reset subtitle position</button>
         <section class="card" style="margin-top:10px;">
           <div class="sync-shortcuts-card">
             <div class="sync-shortcuts-title" data-i18n="syncShortcutsTitle">Player shortcuts</div>

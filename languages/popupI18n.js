@@ -139,7 +139,10 @@ window.popupI18n = {
     "syncTrackWaiting": "Turn on CC subtitles in player to sync",
     "syncShortcutsTitle": "Player shortcuts",
     "syncShortcutsHint": "Alt+, / Alt+. (±0.5s) · Alt+Shift+, / . (±0.1s) · Alt+0 (Reset)",
-    "syncUpdated": "Synced"
+    "syncUpdated": "Synced",
+    "syncNoSubtitles": "No subtitles available on this video",
+    "syncResetPos": "Reset subtitle position",
+    "syncPosReset": "Position reset"
   },
   "fr": {
     "translateTo": "Traduire en",
@@ -281,7 +284,10 @@ window.popupI18n = {
     "syncTrackWaiting": "Activez les sous-titres CC dans le lecteur",
     "syncShortcutsTitle": "Raccourcis du lecteur",
     "syncShortcutsHint": "Alt+, / Alt+. (±0.5s) · Alt+Shift+, / . (±0.1s) · Alt+0 (Réinitialiser)",
-    "syncUpdated": "Synchronisé"
+    "syncUpdated": "Synchronisé",
+    "syncNoSubtitles": "Aucun sous-titre disponible pour cette vidéo",
+    "syncResetPos": "Réinitialiser la position des sous-titres",
+    "syncPosReset": "Position réinitialisée"
   },
   "ja": {
     "translateTo": "翻訳先",
@@ -423,7 +429,10 @@ window.popupI18n = {
     "syncTrackWaiting": "プレーヤーでCC字幕をオンにしてください",
     "syncShortcutsTitle": "プレーヤーのショートカット",
     "syncShortcutsHint": "Alt+, / Alt+. (±0.5s) · Alt+Shift+, / . (±0.1s) · Alt+0 (リセット)",
-    "syncUpdated": "更新しました"
+    "syncUpdated": "更新しました",
+    "syncNoSubtitles": "この動画には字幕がありません",
+    "syncResetPos": "字幕の位置をリセット",
+    "syncPosReset": "位置をリセットしました"
   },
   "ru": {
     "translateTo": "Перевести на",
@@ -555,7 +564,10 @@ window.popupI18n = {
     "syncTrackWaiting": "Включите CC субтитры в плеере",
     "syncShortcutsTitle": "Горячие клавиши плеера",
     "syncShortcutsHint": "Alt+, / Alt+. (±0.5с) · Alt+Shift+, / . (±0.1с) · Alt+0 (Сброс)",
-    "syncUpdated": "Применено"
+    "syncUpdated": "Применено",
+    "syncNoSubtitles": "У этого видео нет субтитров",
+    "syncResetPos": "Сбросить позицию субтитров",
+    "syncPosReset": "Позиция сброшена"
   },
   "vi": {
     "translateTo": "Dịch sang",
@@ -697,7 +709,10 @@ window.popupI18n = {
     "syncTrackWaiting": "Bật phụ đề CC trong trình phát để đồng bộ",
     "syncShortcutsTitle": "Phím tắt trình phát",
     "syncShortcutsHint": "Alt+, / Alt+. (±0.5s) · Alt+Shift+, / . (±0.1s) · Alt+0 (Đặt lại)",
-    "syncUpdated": "Đã cập nhật"
+    "syncUpdated": "Đã cập nhật",
+    "syncNoSubtitles": "Video này không có phụ đề",
+    "syncResetPos": "Đặt lại vị trí phụ đề",
+    "syncPosReset": "Đã đặt lại vị trí"
   },
   "id": {
     "translateTo": "Terjemahkan ke",
@@ -839,7 +854,10 @@ window.popupI18n = {
     "syncTrackWaiting": "Aktifkan subtitle CC di pemutar",
     "syncShortcutsTitle": "Pintasan pemutar",
     "syncShortcutsHint": "Alt+, / Alt+. (±0.5s) · Alt+Shift+, / . (±0.1s) · Alt+0 (Reset)",
-    "syncUpdated": "Disinkronkan"
+    "syncUpdated": "Disinkronkan",
+    "syncNoSubtitles": "Tidak ada subtitle pada video ini",
+    "syncResetPos": "Reset posisi subtitle",
+    "syncPosReset": "Posisi direset"
   },
   "ko": {
     "translateTo": "번역 언어",
@@ -981,7 +999,10 @@ window.popupI18n = {
     "syncTrackWaiting": "플레이어에서 CC 자막을 켜세요",
     "syncShortcutsTitle": "플레이어 단축키",
     "syncShortcutsHint": "Alt+, / Alt+. (±0.5s) · Alt+Shift+, / . (±0.1s) · Alt+0 (초기화)",
-    "syncUpdated": "적용됨"
+    "syncUpdated": "적용됨",
+    "syncNoSubtitles": "이 동영상에는 자막이 없습니다",
+    "syncResetPos": "자막 위치 초기화",
+    "syncPosReset": "위치 초기화됨"
   },
   "th": {
     "translateTo": "แปลเป็น",
@@ -1123,7 +1144,10 @@ window.popupI18n = {
     "syncTrackWaiting": "เปิดซับ CC ในตัวเล่นเพื่อซิงก์",
     "syncShortcutsTitle": "คีย์ลัดตัวเล่น",
     "syncShortcutsHint": "Alt+, / Alt+. (±0.5s) · Alt+Shift+, / . (±0.1s) · Alt+0 (รีเซ็ต)",
-    "syncUpdated": "อัปเดตแล้ว"
+    "syncUpdated": "อัปเดตแล้ว",
+    "syncNoSubtitles": "วิดีโอนี้ไม่มีซับไตเติล",
+    "syncResetPos": "รีเซ็ตตำแหน่งซับไตเติล",
+    "syncPosReset": "รีเซ็ตตำแหน่งแล้ว"
   },
   "pt": {
     "needsKey": "Precisa de chave",
@@ -1265,7 +1289,10 @@ window.popupI18n = {
     "syncTrackWaiting": "Ative as legendas CC no player",
     "syncShortcutsTitle": "Atalhos do player",
     "syncShortcutsHint": "Alt+, / Alt+. (±0.5s) · Alt+Shift+, / . (±0.1s) · Alt+0 (Redefinir)",
-    "syncUpdated": "Sincronizado"
+    "syncUpdated": "Sincronizado",
+    "syncNoSubtitles": "Nenhuma legenda disponível neste vídeo",
+    "syncResetPos": "Redefinir posição da legenda",
+    "syncPosReset": "Posição redefinida"
   },
   "es": {
     "needsKey": "Necesita clave",
@@ -1407,6 +1434,9 @@ window.popupI18n = {
     "syncTrackWaiting": "Activa los subtítulos CC en el reproductor",
     "syncShortcutsTitle": "Atajos del reproductor",
     "syncShortcutsHint": "Alt+, / Alt+. (±0.5s) · Alt+Shift+, / . (±0.1s) · Alt+0 (Restablecer)",
-    "syncUpdated": "Sincronizado"
+    "syncUpdated": "Sincronizado",
+    "syncNoSubtitles": "No hay subtítulos disponibles en este vídeo",
+    "syncResetPos": "Restablecer posición de subtítulos",
+    "syncPosReset": "Posición restablecida"
   }
 };

@@ -333,10 +333,12 @@
           isVideo: false,
           videoKey: "",
           offsetMs: 0,
+          hasSubtitlesAvailable: false,
           hasTrack: false,
           cueCount: 0,
           subtitlesClosed: false,
           activeLan: "",
+          hasCustomPosition: false,
         };
         if (state.isVideo) {
           respond({ success: true, state });
@@ -355,7 +357,9 @@
         }
         const payload = msg.payload || {};
         let state = null;
-        if (payload.reset) {
+        if (payload.resetPosition) {
+          state = captionManager.resetSubtitlePosition({ showHud: payload.showHud !== false });
+        } else if (payload.reset) {
           state = captionManager.resetSubtitleOffset({ showHud: payload.showHud !== false });
         } else if (Number.isFinite(Number(payload.deltaMs))) {
           state = captionManager.nudgeSubtitleOffsetMs(Number(payload.deltaMs), {

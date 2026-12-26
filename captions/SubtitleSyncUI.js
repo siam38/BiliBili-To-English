@@ -22,6 +22,9 @@
       hudPrefix: "Subtitle sync",
       earlierAria: "Shift subtitles {s} seconds earlier",
       laterAria: "Shift subtitles {s} seconds later",
+      resetPos: "Reset pos",
+      posResetHud: "Subtitle position reset",
+      dragHint: "Drag subtitles to move · Double-click to reset",
     },
     fr: {
       btnLabel: "Sync",
@@ -43,6 +46,9 @@
       hudPrefix: "Synchro sous-titres",
       earlierAria: "Avancer les sous-titres de {s} secondes",
       laterAria: "Retarder les sous-titres de {s} secondes",
+      resetPos: "Réinit. pos.",
+      posResetHud: "Position des sous-titres réinitialisée",
+      dragHint: "Glissez les sous-titres · Double-clic pour réinitialiser",
     },
     ja: {
       btnLabel: "同期",
@@ -64,6 +70,9 @@
       hudPrefix: "字幕同期",
       earlierAria: "字幕を{s}秒早くする",
       laterAria: "字幕を{s}秒遅くする",
+      resetPos: "位置リセット",
+      posResetHud: "字幕の位置をリセットしました",
+      dragHint: "字幕をドラッグで移動 · ダブルクリックで戻す",
     },
     ru: {
       btnLabel: "Синхр.",
@@ -85,6 +94,9 @@
       hudPrefix: "Сдвиг субтитров",
       earlierAria: "Сдвинуть субтитры на {s} сек. раньше",
       laterAria: "Сдвинуть субтитры на {s} сек. позже",
+      resetPos: "Сброс поз.",
+      posResetHud: "Позиция субтитров сброшена",
+      dragHint: "Перетаскивайте субтитры · Двойной клик для сброса",
     },
     vi: {
       btnLabel: "Sync",
@@ -106,6 +118,9 @@
       hudPrefix: "Đồng bộ phụ đề",
       earlierAria: "Đẩy phụ đề sớm hơn {s} giây",
       laterAria: "Lùi phụ đề trễ hơn {s} giây",
+      resetPos: "Đặt lại vị trí",
+      posResetHud: "Đã đặt lại vị trí phụ đề",
+      dragHint: "Kéo phụ đề để di chuyển · Nhấp đúp để đặt lại",
     },
     id: {
       btnLabel: "Sync",
@@ -127,6 +142,9 @@
       hudPrefix: "Sinkronisasi subtitle",
       earlierAria: "Geser subtitle {s} detik lebih cepat",
       laterAria: "Geser subtitle {s} detik lebih lambat",
+      resetPos: "Reset posisi",
+      posResetHud: "Posisi subtitle direset",
+      dragHint: "Seret subtitle untuk pindah · Klik ganda untuk reset",
     },
     ko: {
       btnLabel: "싱크",
@@ -148,6 +166,9 @@
       hudPrefix: "자막 싱크",
       earlierAria: "자막을 {s}초 앞당기기",
       laterAria: "자막을 {s}초 늦추기",
+      resetPos: "위치 초기화",
+      posResetHud: "자막 위치가 초기화되었습니다",
+      dragHint: "자막을 드래그해 이동 · 더블클릭으로 초기화",
     },
     th: {
       btnLabel: "ซิงก์",
@@ -169,6 +190,9 @@
       hudPrefix: "ซิงก์ซับ",
       earlierAria: "เลื่อนซับเร็วขึ้น {s} วินาที",
       laterAria: "เลื่อนซับช้าลง {s} วินาที",
+      resetPos: "รีเซ็ตตำแหน่ง",
+      posResetHud: "รีเซ็ตตำแหน่งซับไตเติลแล้ว",
+      dragHint: "ลากซับเพื่อย้ายตำแหน่ง · ดับเบิลคลิกเพื่อรีเซ็ต",
     },
     pt: {
       btnLabel: "Sync",
@@ -190,6 +214,9 @@
       hudPrefix: "Sincronização",
       earlierAria: "Adiantar legendas em {s} segundos",
       laterAria: "Atrasar legendas em {s} segundos",
+      resetPos: "Redefinir pos.",
+      posResetHud: "Posição da legenda redefinida",
+      dragHint: "Arraste as legendas · Clique duplo para redefinir",
     },
     es: {
       btnLabel: "Sync",
@@ -211,6 +238,9 @@
       hudPrefix: "Sincronización",
       earlierAria: "Adelantar subtítulos {s} segundos",
       laterAria: "Retrasar subtítulos {s} segundos",
+      resetPos: "Rest. pos.",
+      posResetHud: "Posición de subtítulos restablecida",
+      dragHint: "Arrastra los subtítulos · Doble clic para restablecer",
     },
   };
 
@@ -281,6 +311,7 @@
       this.els = {};
       this.handleDocumentClick = this.handleDocumentClick.bind(this);
       this.handleKeydown = this.handleKeydown.bind(this);
+      this.handleFullscreenChange = this.handleFullscreenChange.bind(this);
       this.started = false;
     }
 
@@ -307,12 +338,14 @@
       this.ensureMounted();
       document.addEventListener("click", this.handleDocumentClick, true);
       document.addEventListener("keydown", this.handleKeydown, true);
+      document.addEventListener("fullscreenchange", this.handleFullscreenChange, true);
+      document.addEventListener("webkitfullscreenchange", this.handleFullscreenChange, true);
       if (!this.mountTimer) {
         this.mountTimer = setInterval(() => {
           if (!this.started) return;
           this.ensureMounted();
           if (this.popoverOpen) this.refresh();
-        }, 1200);
+        }, 1000);
       }
       this.refresh();
     }
@@ -322,6 +355,8 @@
       this.closePopover();
       document.removeEventListener("click", this.handleDocumentClick, true);
       document.removeEventListener("keydown", this.handleKeydown, true);
+      document.removeEventListener("fullscreenchange", this.handleFullscreenChange, true);
+      document.removeEventListener("webkitfullscreenchange", this.handleFullscreenChange, true);
       if (this.mountTimer) {
         clearInterval(this.mountTimer);
         this.mountTimer = null;
@@ -330,18 +365,29 @@
         clearTimeout(this.hudTimer);
         this.hudTimer = null;
       }
-      if (this.ctrlWrap && this.ctrlWrap.parentNode) {
-        this.ctrlWrap.parentNode.removeChild(this.ctrlWrap);
-      }
+      this.unmountControl();
       if (this.hud && this.hud.parentNode) {
         this.hud.parentNode.removeChild(this.hud);
+      }
+      this.hud = null;
+    }
+
+    unmountControl() {
+      this.closePopover();
+      if (this.ctrlWrap && this.ctrlWrap.parentNode) {
+        this.ctrlWrap.parentNode.removeChild(this.ctrlWrap);
       }
       this.ctrlWrap = null;
       this.ctrlBtn = null;
       this.ctrlText = null;
       this.popover = null;
-      this.hud = null;
       this.els = {};
+    }
+
+    handleFullscreenChange() {
+      if (!this.started) return;
+      this.ensureMounted();
+      this.refresh();
     }
 
     findControlBarHost() {
@@ -364,15 +410,22 @@
 
     ensureMounted() {
       if (!this.started) return;
+      if (!this.captionManager.hasSubtitlesAvailable()) {
+        if (this.ctrlWrap) this.unmountControl();
+        return;
+      }
       const bar = this.findControlBarHost();
       if (!bar) return;
-      const subtitleBtn = bar.querySelector(".bpx-player-ctrl-subtitle, .bilibili-player-video-btn-subtitle");
+      const subtitleBtn = bar.querySelector(
+        ".bpx-player-ctrl-subtitle, .bilibili-player-video-btn-subtitle, .squirtle-subtitle-wrap"
+      );
       if (this.ctrlWrap && this.ctrlWrap.isConnected && this.ctrlWrap.parentNode === bar) {
         if (subtitleBtn && subtitleBtn.parentNode === bar && this.ctrlWrap.previousSibling !== subtitleBtn) {
           bar.insertBefore(this.ctrlWrap, subtitleBtn.nextSibling);
         }
         return;
       }
+      if (!subtitleBtn && bar.children.length === 0) return;
       this.buildControl(bar);
       this.refresh();
     }
@@ -519,7 +572,7 @@
       sliderWrap.appendChild(scale);
       popover.appendChild(sliderWrap);
 
-      // Exact numeric input
+      // Exact numeric input (±60s)
       const exactRow = document.createElement("div");
       exactRow.className = "bte-sync-exact";
       const exactId = "bte-sync-exact-input";
@@ -533,8 +586,8 @@
       exactInput.id = exactId;
       exactInput.className = "bte-sync-exact-input";
       exactInput.step = "0.1";
-      exactInput.min = "-600";
-      exactInput.max = "600";
+      exactInput.min = "-60";
+      exactInput.max = "60";
       exactInput.value = "0.0";
       exactInput.addEventListener("change", () => {
         const parsed = Number(exactInput.value);
@@ -553,21 +606,37 @@
       exactRow.appendChild(exactInputWrap);
       popover.appendChild(exactRow);
 
-      // Footer: status + shortcuts
+      // Footer: status + position hint/reset + shortcuts
       const footer = document.createElement("div");
       footer.className = "bte-sync-foot";
       const trackStatus = document.createElement("div");
       trackStatus.className = "bte-sync-status";
+      const posRow = document.createElement("div");
+      posRow.className = "bte-sync-pos-row";
+      const dragHintEl = document.createElement("span");
+      dragHintEl.className = "bte-sync-drag-hint";
+      const resetPosBtn = document.createElement("button");
+      resetPosBtn.type = "button";
+      resetPosBtn.className = "bte-sync-reset-pos";
+      resetPosBtn.hidden = true;
+      resetPosBtn.addEventListener("click", () => {
+        this.captionManager.resetSubtitlePosition({ showHud: true });
+      });
+      posRow.appendChild(dragHintEl);
+      posRow.appendChild(resetPosBtn);
       const shortcutsEl = document.createElement("div");
       shortcutsEl.className = "bte-sync-shortcuts";
       footer.appendChild(trackStatus);
+      footer.appendChild(posRow);
       footer.appendChild(shortcutsEl);
       popover.appendChild(footer);
 
       wrap.appendChild(btn);
       wrap.appendChild(popover);
 
-      const subtitleBtn = bar.querySelector(".bpx-player-ctrl-subtitle, .bilibili-player-video-btn-subtitle");
+      const subtitleBtn = bar.querySelector(
+        ".bpx-player-ctrl-subtitle, .bilibili-player-video-btn-subtitle, .squirtle-subtitle-wrap"
+      );
       if (subtitleBtn && subtitleBtn.parentNode === bar) {
         bar.insertBefore(wrap, subtitleBtn.nextSibling);
       } else {
@@ -590,6 +659,8 @@
         exactLabel,
         exactInput,
         trackStatus,
+        dragHintEl,
+        resetPosBtn,
         shortcutsEl,
       };
     }
@@ -624,6 +695,7 @@
 
     handleKeydown(event) {
       if (!this.started || !this.captionManager.canRun() || !this.captionManager.isVideoRoute()) return;
+      if (!this.captionManager.hasSubtitlesAvailable()) return;
       if (!event.altKey || event.ctrlKey || event.metaKey) return;
       if (isEditableTarget(event.target)) return;
       const code = event.code;
@@ -645,8 +717,12 @@
     }
 
     refresh() {
-      if (!this.ctrlWrap || !this.ctrlBtn || !this.els.valueEl) return;
       const state = this.captionManager.getSubtitleSyncState();
+      if (!state.hasSubtitlesAvailable) {
+        if (this.ctrlWrap) this.unmountControl();
+        return;
+      }
+      if (!this.ctrlWrap || !this.ctrlBtn || !this.els.valueEl) return;
       const ms = state.offsetMs || 0;
       const sec = ms / 1000;
       const formatted = formatOffsetSec(ms);
@@ -712,11 +788,18 @@
         this.els.trackStatus.textContent = this.t("trackWaiting");
         this.els.trackStatus.className = "bte-sync-status";
       }
+      if (this.els.dragHintEl) {
+        this.els.dragHintEl.textContent = this.t("dragHint");
+      }
+      if (this.els.resetPosBtn) {
+        this.els.resetPosBtn.textContent = this.t("resetPos");
+        this.els.resetPosBtn.hidden = !state.hasCustomPosition;
+      }
       this.els.shortcutsEl.textContent = this.t("shortcuts");
     }
 
-    flashHud(offsetMs) {
-      if (!this.started) return;
+    flashMessage(text) {
+      if (!this.started || !text) return;
       const host = this.findHudHost();
       if (!host) return;
       if (!this.hud) {
@@ -730,6 +813,15 @@
       if (this.hud.parentNode !== host) {
         host.appendChild(this.hud);
       }
+      this.hud.textContent = String(text);
+      this.hud.classList.add("bte-sync-hud-show");
+      if (this.hudTimer) clearTimeout(this.hudTimer);
+      this.hudTimer = setTimeout(() => {
+        if (this.hud) this.hud.classList.remove("bte-sync-hud-show");
+      }, 1600);
+    }
+
+    flashHud(offsetMs) {
       const ms = Math.round(Number(offsetMs) || 0);
       const formatted = formatOffsetSec(ms);
       const suffix =
@@ -738,12 +830,7 @@
           : ms < 0
           ? this.t("earlier")
           : this.t("later");
-      this.hud.textContent = `${this.t("hudPrefix")}: ${formatted} (${suffix})`;
-      this.hud.classList.add("bte-sync-hud-show");
-      if (this.hudTimer) clearTimeout(this.hudTimer);
-      this.hudTimer = setTimeout(() => {
-        if (this.hud) this.hud.classList.remove("bte-sync-hud-show");
-      }, 1600);
+      this.flashMessage(`${this.t("hudPrefix")}: ${formatted} (${suffix})`);
     }
 
     injectStyles() {
@@ -757,19 +844,23 @@
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          margin-right: 4px;
+          height: 22px;
+          margin: 0 5px 0 3px;
           vertical-align: middle;
           width: auto !important;
           min-width: 44px;
+          box-sizing: border-box;
         }
         .bte-sync-ctrl-btn {
           display: inline-flex;
           align-items: center;
           justify-content: center;
           gap: 4px;
-          min-height: 24px;
+          height: 22px;
+          min-height: 22px;
           min-width: 42px;
           padding: 0 7px;
+          box-sizing: border-box;
           border: 1px solid transparent;
           border-radius: 6px;
           background: transparent;
@@ -792,11 +883,31 @@
           background: rgba(251, 114, 153, 0.16);
           border-color: rgba(251, 114, 153, 0.45);
         }
+        /* Match Bilibili fullscreen & web-fullscreen control items (height: 43px, line-height: 32px -> center at 16px from top). */
+        .bpx-player-container[data-screen="full"] .bte-sync-ctrl-wrap,
+        .bpx-player-container[data-screen="web"] .bte-sync-ctrl-wrap,
+        :fullscreen .bte-sync-ctrl-wrap,
+        :-webkit-full-screen .bte-sync-ctrl-wrap {
+          height: 43px;
+          align-items: flex-start !important;
+          padding-top: 3px !important;
+          margin: 0 8px 0 6px !important;
+        }
+        .bpx-player-container[data-screen="full"] .bte-sync-ctrl-btn,
+        .bpx-player-container[data-screen="web"] .bte-sync-ctrl-btn,
+        :fullscreen .bte-sync-ctrl-btn,
+        :-webkit-full-screen .bte-sync-ctrl-btn {
+          height: 26px;
+          min-height: 26px;
+          padding: 0 9px;
+          font-size: 13.5px;
+          border-radius: 7px;
+        }
         .bte-sync-popover {
           position: absolute;
           bottom: calc(100% + 14px);
           right: -165px;
-          width: 274px;
+          width: 278px;
           padding: 12px 13px;
           border-radius: 10px;
           background: rgba(21, 22, 26, 0.95);
@@ -866,6 +977,7 @@
           cursor: default;
         }
         .bte-sync-reset:focus-visible,
+        .bte-sync-reset-pos:focus-visible,
         .bte-sync-step-btn:focus-visible,
         .bte-sync-exact-input:focus-visible {
           outline: 2px solid #fb7299;
@@ -1033,7 +1145,7 @@
           padding-top: 7px;
           display: flex;
           flex-direction: column;
-          gap: 3px;
+          gap: 4px;
         }
         .bte-sync-status {
           font-size: 10.5px;
@@ -1044,6 +1156,37 @@
         }
         .bte-sync-status-warn {
           color: #ffb86c;
+        }
+        .bte-sync-pos-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+        }
+        .bte-sync-drag-hint {
+          font-size: 10px;
+          color: rgba(240, 241, 244, 0.56);
+          line-height: 1.3;
+        }
+        .bte-sync-reset-pos {
+          flex: 0 0 auto;
+          padding: 2px 7px;
+          border-radius: 5px;
+          border: 1px solid rgba(251, 114, 153, 0.45);
+          background: rgba(251, 114, 153, 0.16);
+          color: #ff9ab8;
+          font-size: 10px;
+          font-weight: 600;
+          cursor: pointer;
+          white-space: nowrap;
+          transition: background .12s ease, color .12s ease;
+        }
+        .bte-sync-reset-pos:hover {
+          background: rgba(251, 114, 153, 0.28);
+          color: #ffffff;
+        }
+        .bte-sync-reset-pos[hidden] {
+          display: none !important;
         }
         .bte-sync-shortcuts {
           font-size: 10px;

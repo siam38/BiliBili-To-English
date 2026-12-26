@@ -188,8 +188,9 @@
   const CAPTION_TRACK_TTL_MS = 14 * 24 * 60 * 60 * 1000;
   const CAPTION_OFFSET_STORE_KEY = "bteSubtitleOffsetsV1";
   const CAPTION_OFFSET_STORE_LIMIT = 200;
-  const CAPTION_OFFSET_MIN_MS = -600000;
-  const CAPTION_OFFSET_MAX_MS = 600000;
+  const CAPTION_OFFSET_MIN_MS = -60000;
+  const CAPTION_OFFSET_MAX_MS = 60000;
+  const CAPTION_POS_STORE_KEY = "bteSubtitlePosV1";
   const VIDEO_SYNC_EVENTS = ["timeupdate", "seeking", "seeked", "play", "pause", "ratechange"];
   const SUBTITLE_BRIDGE_HOST_RE = /(\.hdslb\.com|\.bilivideo\.com|subtitle\.bilibili\.com)/i;
 
@@ -198,6 +199,17 @@
     if (!Number.isFinite(num)) return 0;
     const rounded = Math.round(num / 10) * 10;
     return Math.max(CAPTION_OFFSET_MIN_MS, Math.min(CAPTION_OFFSET_MAX_MS, rounded));
+  }
+
+  function normalizeSubtitlePosition(pos) {
+    if (!pos || typeof pos !== "object") return null;
+    const xPct = Number(pos.xPct);
+    const yPct = Number(pos.yPct);
+    if (!Number.isFinite(xPct) || !Number.isFinite(yPct)) return null;
+    return {
+      xPct: Math.max(0, Math.min(1, xPct)),
+      yPct: Math.max(0, Math.min(1, yPct)),
+    };
   }
 
   function storageGet(key) {
@@ -310,6 +322,8 @@
       this.syncOverlaySignature = "";
       this.syncRafId = null;
       this.syncLineOriginals = new WeakMap();
+      this.subtitlePosition = null;
+      this.syncDragState = null;
       this.cachedNativeFontSize = "";
       this.cachedNativeBottom = "";
       this.cachedNativeColor = "";
@@ -526,6 +540,7 @@
         this.offsetStorageListenerAttached = true;
       }
       this.requestBridgeSubtitles();
+      void this.loadSubtitlePosition();
     }
 
     updateSettings(nextSettings) {
@@ -778,7 +793,7 @@
     }
 
     handleVideoSyncTick(event) {
-      if (!this.canRun() || this.subtitleOffsetMs === 0) return;
+      if (!this.canRun() || !this.shouldUseSyncOverlay()) return;
       if (event && event.type === "play") {
         this.startSyncLoop();
       } else if (event && event.type === "pause") {
@@ -803,7 +818,7 @@
         });
         this.prefetchCurrentVideo(true);
         this.syncUI?.ensureMounted();
-        if (this.subtitleOffsetMs !== 0) {
+        if (this.shouldUseSyncOverlay()) {
           this.renderSyncedOverlay();
           if (!this.videoElement.paused) this.startSyncLoop();
         }
@@ -840,6 +855,35 @@
       return t - this.getOffsetSeconds();
     }
 
+    shouldUseSyncOverlay() {
+      return this.subtitleOffsetMs !== 0 || !!this.subtitlePosition;
+    }
+
+    hasSubtitlesAvailable() {
+      const subBtn = document.querySelector(
+        ".bpx-player-ctrl-subtitle, .bilibili-player-video-btn-subtitle, .squirtle-subtitle-wrap"
+      );
+      if (subBtn) {
+        if (subBtn.querySelector(".bpx-player-ctrl-subtitle-language-item")) return true;
+        const style = getComputedStyle(subBtn);
+        const rect = subBtn.getBoundingClientRect();
+        if (
+          style.display !== "none" &&
+          style.visibility !== "hidden" &&
+          (subBtn.classList.contains("bpx-state-show") || rect.width > 0 || rect.height > 0)
+        ) {
+          return true;
+        }
+      }
+      const nativeText = document.querySelector(
+        ".bili-subtitle-x-subtitle-panel-text, .bpx-player-subtitle-item-text"
+      );
+      if (nativeText && String(nativeText.textContent || "").trim()) {
+        return true;
+      }
+      return false;
+    }
+
     getSubtitleSyncState() {
       const payload = this.currentSubtitleData;
       const cueCount = payload && Array.isArray(payload.timed) ? payload.timed.length : 0;
@@ -847,11 +891,92 @@
         isVideo: this.isVideoRoute(),
         videoKey: this.subtitleOffsetVideoKey || this.currentOffsetVideoKey(),
         offsetMs: this.subtitleOffsetMs || 0,
+        hasSubtitlesAvailable: this.hasSubtitlesAvailable(),
         hasTrack: cueCount > 0,
         cueCount,
         subtitlesClosed: this.areNativeSubtitlesClosed(),
         activeLan: this.activeLan || "",
+        hasCustomPosition: !!this.subtitlePosition,
       };
+    }
+
+    syncOverlayLifecycle() {
+      this.syncOverlaySignature = "";
+      if (!this.shouldUseSyncOverlay()) {
+        this.stopSyncLoop();
+        this.teardownSyncedOverlay();
+        this.applyToActiveSubtitleNodes();
+        return;
+      }
+      this.captionDueUnseenMs = 0;
+      this.lastCaptionSeenAt = Date.now();
+      this.renderSyncedOverlay();
+      const video = this.videoElement || document.querySelector("video");
+      if (video && !video.paused) this.startSyncLoop();
+      if (this.currentSubtitleData && this.currentVideoCacheKey) {
+        this.enqueueWindowPrefetch(this.currentVideoCacheKey, this.currentSubtitleData);
+      } else {
+        this.prefetchCurrentVideo(false).catch(() => {});
+      }
+    }
+
+    async loadSubtitlePosition() {
+      try {
+        const stored = await storageGet(CAPTION_POS_STORE_KEY);
+        this.subtitlePosition = normalizeSubtitlePosition(stored);
+        if (this.running && this.isVideoRoute()) {
+          this.syncOverlayLifecycle();
+        }
+        this.syncUI?.refresh();
+      } catch (_error) {
+      }
+    }
+
+    async persistSubtitlePosition(pos) {
+      try {
+        const area = globalThis.chrome && chrome.storage && chrome.storage.local;
+        if (!area) return;
+        if (!pos) {
+          await new Promise((resolve) => {
+            try {
+              const out = area.remove(CAPTION_POS_STORE_KEY, () => resolve());
+              if (out && typeof out.then === "function") out.then(() => resolve(), () => resolve());
+            } catch (_error) {
+              resolve();
+            }
+          });
+          return;
+        }
+        await storageSet(CAPTION_POS_STORE_KEY, { xPct: pos.xPct, yPct: pos.yPct });
+      } catch (_error) {
+      }
+    }
+
+    setSubtitlePosition(pos, options) {
+      this.subtitlePosition = normalizeSubtitlePosition(pos);
+      if (this.running && this.isVideoRoute()) {
+        this.syncOverlayLifecycle();
+      }
+      if (options?.persist !== false) {
+        void this.persistSubtitlePosition(this.subtitlePosition);
+      }
+      this.syncUI?.refresh();
+      return this.getSubtitleSyncState();
+    }
+
+    resetSubtitlePosition(options) {
+      this.subtitlePosition = null;
+      if (this.running && this.isVideoRoute()) {
+        this.syncOverlayLifecycle();
+      }
+      if (options?.persist !== false) {
+        void this.persistSubtitlePosition(null);
+      }
+      this.syncUI?.refresh();
+      if (options && options.showHud) {
+        this.syncUI?.flashMessage(this.syncUI.t("posResetHud"));
+      }
+      return this.getSubtitleSyncState();
     }
 
     async loadOffsetForCurrentVideo() {
@@ -904,8 +1029,14 @@
     }
 
     handleOffsetStorageChange(changes, areaName) {
-      if (areaName !== "local" || !changes || !changes[CAPTION_OFFSET_STORE_KEY]) return;
+      if (areaName !== "local" || !changes) return;
       if (!this.running || !this.isVideoRoute()) return;
+      if (changes[CAPTION_POS_STORE_KEY]) {
+        this.subtitlePosition = normalizeSubtitlePosition(changes[CAPTION_POS_STORE_KEY].newValue);
+        this.syncOverlayLifecycle();
+        this.syncUI?.refresh();
+      }
+      if (!changes[CAPTION_OFFSET_STORE_KEY]) return;
       const key = this.currentOffsetVideoKey();
       if (!key) return;
       const store = changes[CAPTION_OFFSET_STORE_KEY].newValue || {};
@@ -956,23 +1087,7 @@
         }
       }
 
-      this.syncOverlaySignature = "";
-      if (this.subtitleOffsetMs === 0) {
-        this.stopSyncLoop();
-        this.teardownSyncedOverlay();
-        this.applyToActiveSubtitleNodes();
-      } else {
-        this.captionDueUnseenMs = 0;
-        this.lastCaptionSeenAt = Date.now();
-        this.renderSyncedOverlay();
-        const video = this.videoElement || document.querySelector("video");
-        if (video && !video.paused) this.startSyncLoop();
-        if (this.currentSubtitleData && this.currentVideoCacheKey) {
-          this.enqueueWindowPrefetch(this.currentVideoCacheKey, this.currentSubtitleData);
-        } else {
-          this.prefetchCurrentVideo(false).catch(() => {});
-        }
-      }
+      this.syncOverlayLifecycle();
       this.syncUI?.refresh();
       if (options && options.showHud) {
         this.syncUI?.flashHud(this.subtitleOffsetMs);
@@ -1050,6 +1165,172 @@
       }
     }
 
+    resolveDefaultOverlayBottom(wrap) {
+      const nativePx = Number.parseFloat(this.cachedNativeBottom);
+      let px = Number.isFinite(nativePx) && nativePx >= 0 ? nativePx : 52;
+      if (wrap) {
+        const ctrl = document.querySelector(".bpx-player-control-entity");
+        if (ctrl) {
+          const style = getComputedStyle(ctrl);
+          const opacity = Number.parseFloat(style.opacity);
+          if (
+            style.display !== "none" &&
+            style.visibility !== "hidden" &&
+            (!Number.isFinite(opacity) || opacity > 0.15)
+          ) {
+            const wrapRect = wrap.getBoundingClientRect();
+            const ctrlRect = ctrl.getBoundingClientRect();
+            if (ctrlRect.height > 0 && wrapRect.bottom > ctrlRect.top) {
+              const overlap = Math.round(wrapRect.bottom - ctrlRect.top);
+              const floor = Math.min(Math.round(wrapRect.height * 0.35), overlap + 22);
+              if (floor > px) px = floor;
+            }
+          }
+        }
+      }
+      return `${Math.round(px)}px`;
+    }
+
+    applySyncOverlayPosition(defaultBottom) {
+      const pos = this.syncOverlayPos;
+      if (!pos) return;
+      if (this.subtitlePosition) {
+        const x = this.subtitlePosition.xPct;
+        const y = this.subtitlePosition.yPct;
+        pos.classList.add("bte-sync-custom-pos");
+        pos.style.setProperty("--bte-x", x.toFixed(4));
+        pos.style.setProperty("--bte-y", y.toFixed(4));
+        pos.style.left = `calc(12px + (100% - 24px) * ${x.toFixed(4)})`;
+        pos.style.top = `calc(10px + (100% - 20px) * ${y.toFixed(4)})`;
+        pos.style.right = "auto";
+        pos.style.bottom = "auto";
+        pos.style.transform = `translate(${(-x * 100).toFixed(2)}%, ${(-y * 100).toFixed(2)}%)`;
+      } else {
+        pos.classList.remove("bte-sync-custom-pos");
+        pos.style.removeProperty("--bte-x");
+        pos.style.removeProperty("--bte-y");
+        pos.style.left = "0";
+        pos.style.right = "0";
+        pos.style.top = "auto";
+        pos.style.bottom = defaultBottom || this.resolveDefaultOverlayBottom(this.syncOverlayWrap);
+        pos.style.transform = "none";
+      }
+    }
+
+    bindSyncOverlayDrag(group) {
+      if (!group || group.dataset.bteDragBound) return;
+      group.dataset.bteDragBound = "1";
+      let suppressClickUntil = 0;
+
+      const suppressNextWindowClick = () => {
+        const handler = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          ev.stopImmediatePropagation();
+          window.removeEventListener("click", handler, true);
+        };
+        window.addEventListener("click", handler, true);
+        setTimeout(() => window.removeEventListener("click", handler, true), 260);
+      };
+
+      group.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        const wrap = this.syncOverlayWrap;
+        const pos = this.syncOverlayPos;
+        if (!wrap || !pos) return;
+        const wrapRect = wrap.getBoundingClientRect();
+        if (!(wrapRect.width > 40) || !(wrapRect.height > 40)) return;
+        const groupRect = group.getBoundingClientRect();
+        this.syncDragState = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          startLeft: groupRect.left - wrapRect.left,
+          startTop: groupRect.top - wrapRect.top,
+          moved: false,
+        };
+        try {
+          group.setPointerCapture(event.pointerId);
+        } catch (_error) {
+        }
+        event.stopPropagation();
+      });
+
+      group.addEventListener("pointermove", (event) => {
+        const drag = this.syncDragState;
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        const dx = event.clientX - drag.startX;
+        const dy = event.clientY - drag.startY;
+        if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+        drag.moved = true;
+        group.classList.add("bte-sync-dragging");
+
+        const wrap = this.syncOverlayWrap;
+        if (!wrap) return;
+        const wrapRect = wrap.getBoundingClientRect();
+        if (!(wrapRect.width > 40) || !(wrapRect.height > 40)) return;
+        const groupRect = group.getBoundingClientRect();
+        const padX = 12;
+        const padY = 10;
+        const maxLeft = Math.max(padX, wrapRect.width - padX - groupRect.width);
+        const maxTop = Math.max(padY, wrapRect.height - padY - groupRect.height);
+        const targetLeft = Math.max(padX, Math.min(maxLeft, drag.startLeft + dx));
+        const targetTop = Math.max(padY, Math.min(maxTop, drag.startTop + dy));
+        const availW = maxLeft - padX;
+        const availH = maxTop - padY;
+        this.subtitlePosition = {
+          xPct: availW > 1 ? (targetLeft - padX) / availW : 0.5,
+          yPct: availH > 1 ? (targetTop - padY) / availH : 0.85,
+        };
+        this.applySyncOverlayPosition();
+        event.preventDefault();
+        event.stopPropagation();
+      });
+
+      const finishDrag = (event) => {
+        const drag = this.syncDragState;
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        this.syncDragState = null;
+        group.classList.remove("bte-sync-dragging");
+        try {
+          if (group.hasPointerCapture && group.hasPointerCapture(event.pointerId)) {
+            group.releasePointerCapture(event.pointerId);
+          }
+        } catch (_error) {
+        }
+        if (drag.moved && this.subtitlePosition) {
+          suppressClickUntil = Date.now() + 300;
+          suppressNextWindowClick();
+          this.syncOverlaySignature = "";
+          void this.persistSubtitlePosition(this.subtitlePosition);
+          this.syncUI?.refresh();
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      };
+
+      group.addEventListener("pointerup", finishDrag);
+      group.addEventListener("pointercancel", finishDrag);
+
+      // Keep interacting with the subtitle from accidentally pausing/playing Bilibili's player.
+      group.addEventListener("mousedown", (event) => event.stopPropagation());
+      group.addEventListener("click", (event) => {
+        if (Date.now() < suppressClickUntil) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        event.stopPropagation();
+      });
+      group.addEventListener("dblclick", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (this.subtitlePosition) {
+          this.resetSubtitlePosition({ showHud: true });
+        }
+      });
+    }
+
     ensureSyncOverlay(wrap) {
       if (
         this.syncOverlayLayer &&
@@ -1074,10 +1355,13 @@
       this.syncOverlayPos = pos;
       this.syncOverlayGroup = group;
       this.syncOverlaySignature = "";
+      this.bindSyncOverlayDrag(group);
+      this.applySyncOverlayPosition();
       return layer;
     }
 
     teardownSyncedOverlay() {
+      this.syncDragState = null;
       if (this.syncOverlayWrap) {
         this.syncOverlayWrap.classList.remove("bte-subtitle-sync-active");
       }
@@ -1095,7 +1379,7 @@
       if (this.syncRafId || typeof requestAnimationFrame !== "function") return;
       const tick = () => {
         this.syncRafId = null;
-        if (!this.canRun() || this.subtitleOffsetMs === 0 || !this.isVideoRoute()) return;
+        if (!this.canRun() || !this.shouldUseSyncOverlay() || !this.isVideoRoute()) return;
         this.renderSyncedOverlay();
         const video = this.videoElement || document.querySelector("video");
         if (video && !video.paused && !document.hidden) {
@@ -1143,17 +1427,18 @@
     }
 
     renderSyncedOverlay() {
-      if (!this.canRun() || !this.isVideoRoute() || this.subtitleOffsetMs === 0) {
+      if (!this.canRun() || !this.isVideoRoute() || !this.shouldUseSyncOverlay()) {
         this.teardownSyncedOverlay();
         return;
       }
+      if (this.syncDragState) return;
       const wrap = this.findSubtitleWrap();
       if (!wrap) return;
       this.captureNativeSubtitleStyle(wrap);
 
       const payload = this.currentSubtitleData;
       const hasTrack = !!(payload && Array.isArray(payload.timed) && payload.timed.length > 0);
-      if (!hasTrack || this.areNativeSubtitlesClosed()) {
+      if (!hasTrack || !this.hasSubtitlesAvailable() || this.areNativeSubtitlesClosed()) {
         wrap.classList.remove("bte-subtitle-sync-active");
         if (this.syncOverlayLayer) this.syncOverlayLayer.style.display = "none";
         this.syncOverlaySignature = "";
@@ -1217,7 +1502,7 @@
       const wrapWidth = wrap.clientWidth || 720;
       const fallbackFontSize = `${Math.max(15, Math.min(34, Math.round(wrapWidth * 0.025)))}px`;
       const fontSize = this.cachedNativeFontSize || fallbackFontSize;
-      const bottom = this.cachedNativeBottom || "52px";
+      const bottom = this.resolveDefaultOverlayBottom(wrap);
       const color = this.cachedNativeColor || "#ffffff";
       const textShadow = this.cachedNativeTextShadow || "none";
       const bg = this.cachedNativeBg || "rgba(24, 25, 28, 0.87)";
@@ -1227,6 +1512,7 @@
         lines: renderedLines.map((l) => [l.displayText, l.blur]),
         fontSize,
         bottom,
+        pos: this.subtitlePosition,
         color,
         textShadow,
         bg,
@@ -1244,7 +1530,7 @@
       this.syncOverlayLayer.style.display = "block";
       this.syncOverlayLayer.style.color = color;
       this.syncOverlayLayer.style.textShadow = textShadow;
-      this.syncOverlayPos.style.bottom = bottom;
+      this.applySyncOverlayPosition(bottom);
       this.syncOverlayGroup.style.fontSize = fontSize;
 
       const frag = document.createDocumentFragment();
@@ -1270,7 +1556,7 @@
         this.subtitlePoll = setInterval(() => {
           if (!this.canRun()) return;
           this.syncActiveLanFromMenu();
-          if (this.subtitleOffsetMs !== 0) {
+          if (this.shouldUseSyncOverlay()) {
             this.renderSyncedOverlay();
             const video = this.videoElement || document.querySelector("video");
             if (video && !video.paused && !this.syncRafId && !document.hidden) {
@@ -1850,7 +2136,7 @@
 
     captionsLookHidden(payload) {
       if (!payload || !Array.isArray(payload.timed) || !payload.timed.length) return false;
-      if (this.subtitleOffsetMs !== 0 && !this.areNativeSubtitlesClosed()) return false;
+      if (this.shouldUseSyncOverlay() && !this.areNativeSubtitlesClosed()) return false;
       if (this.lastCaptionSeenAt < (payload.createdAt || 0) - 15000) return true;
       return this.captionDueUnseenMs > 2500;
     }
@@ -1861,7 +2147,7 @@
       this.visibilityTickAt = nowMs;
       const payload = this.currentSubtitleData;
       if (!payload || !Array.isArray(payload.timed) || !payload.timed.length) return;
-      if (this.subtitleOffsetMs !== 0 && !this.areNativeSubtitlesClosed()) {
+      if (this.shouldUseSyncOverlay() && !this.areNativeSubtitlesClosed()) {
         this.captionDueUnseenMs = 0;
         return;
       }
@@ -2144,7 +2430,7 @@
         }));
         this.videoCache.set(cacheKey, payload);
         this.applyToActiveSubtitleNodes();
-        if (this.subtitleOffsetMs !== 0) {
+        if (this.shouldUseSyncOverlay()) {
           this.syncOverlaySignature = "";
           this.renderSyncedOverlay();
         }
@@ -2458,10 +2744,11 @@
         }
         if (this.currentSubtitleData) {
           this.applyToActiveSubtitleNodes();
-          if (this.subtitleOffsetMs !== 0) {
+          if (this.shouldUseSyncOverlay()) {
             this.syncOverlaySignature = "";
             this.renderSyncedOverlay();
           }
+          this.syncUI?.ensureMounted();
           this.syncUI?.refresh();
           this.ensureBackgroundFullPrefetch(cacheKey, this.currentSubtitleData);
           this.enqueueWindowPrefetch(cacheKey, this.currentSubtitleData);
@@ -2535,10 +2822,11 @@
         this.currentVideoCacheKey = cacheKey;
         this.currentSubtitleData = payload;
         this.applyToActiveSubtitleNodes();
-        if (this.subtitleOffsetMs !== 0) {
+        if (this.shouldUseSyncOverlay()) {
           this.syncOverlaySignature = "";
           this.renderSyncedOverlay();
         }
+        this.syncUI?.ensureMounted();
         this.syncUI?.refresh();
 
         const { preferred: priorityLines } = this.selectPriorityLines(timed, uniqueLines);
@@ -2551,10 +2839,11 @@
           payload.prefetchPhase = "background";
           this.videoCache.set(cacheKey, payload);
           this.applyToActiveSubtitleNodes();
-          if (this.subtitleOffsetMs !== 0) {
+          if (this.shouldUseSyncOverlay()) {
             this.syncOverlaySignature = "";
             this.renderSyncedOverlay();
           }
+          this.syncUI?.ensureMounted();
           this.syncUI?.refresh();
         }
 
@@ -3028,6 +3317,11 @@
           align-items: center;
           pointer-events: none;
         }
+        .bte-sync-subtitle-position.bte-sync-custom-pos {
+          padding: 0;
+          max-width: calc(100% - 24px);
+          width: max-content;
+        }
         .bte-sync-subtitle-group {
           display: flex;
           flex-direction: column;
@@ -3035,6 +3329,14 @@
           gap: 4px;
           max-width: 100%;
           line-height: 1.35;
+          pointer-events: auto;
+          cursor: grab;
+          user-select: none;
+          -webkit-user-select: none;
+          touch-action: none;
+        }
+        .bte-sync-subtitle-group.bte-sync-dragging {
+          cursor: grabbing;
         }
         .bte-sync-subtitle-row {
           max-width: 100%;
@@ -3048,6 +3350,20 @@
           color: inherit;
           text-shadow: inherit;
           pointer-events: auto;
+          cursor: inherit;
+          transition: box-shadow .12s ease;
+        }
+        .bte-sync-subtitle-group:hover .bte-sync-subtitle-line {
+          box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3);
+        }
+        .bte-sync-subtitle-group.bte-sync-dragging .bte-sync-subtitle-line {
+          box-shadow: 0 0 0 1.5px rgba(251, 114, 153, 0.8);
+        }
+        .bte-sync-subtitle-line.bte-caption-blur {
+          cursor: grab;
+        }
+        .bte-sync-subtitle-group.bte-sync-dragging .bte-sync-subtitle-line.bte-caption-blur {
+          cursor: grabbing;
         }
       `;
       (document.head || document.documentElement).appendChild(style);

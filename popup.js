@@ -92,6 +92,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     syncExactInput: document.getElementById("syncExactInput"),
     syncTrackStatus: document.getElementById("syncTrackStatus"),
     syncResetBtn: document.getElementById("syncResetBtn"),
+    syncResetPosBtn: document.getElementById("syncResetPosBtn"),
   };
 
   const localVersion = chrome?.runtime?.getManifest?.().version || "0.0.0";
@@ -481,10 +482,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     isVideo: false,
     videoKey: "",
     offsetMs: 0,
+    hasSubtitlesAvailable: false,
     hasTrack: false,
     cueCount: 0,
     subtitlesClosed: false,
     activeLan: "",
+    hasCustomPosition: false,
   };
 
   function formatSyncOffset(offsetMs) {
@@ -529,13 +532,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderCaptionSyncUI(state) {
     lastCaptionSync = state || lastCaptionSync;
     const isVideo = !!lastCaptionSync.isVideo;
+    const hasSubs = isVideo && lastCaptionSync.hasSubtitlesAvailable !== false;
+    const canSync = hasSubs;
     const ms = Math.round(Number(lastCaptionSync.offsetMs) || 0);
     const sec = ms / 1000;
     const formatted = formatSyncOffset(ms);
     const absFormatted = formatSyncAbsSec(ms);
 
     if (els.syncMenuPill) {
-      if (isVideo && ms !== 0) {
+      if (canSync && ms !== 0) {
         els.syncMenuPill.textContent = formatted;
         els.syncMenuPill.style.display = "inline-block";
       } else {
@@ -548,7 +553,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if (els.syncOffsetDisplay) {
       els.syncOffsetDisplay.textContent = formatted;
-      els.syncOffsetDisplay.classList.toggle("active", isVideo && ms !== 0);
+      els.syncOffsetDisplay.classList.toggle("active", canSync && ms !== 0);
     }
     if (els.syncDirectionBadge) {
       if (ms === 0) {
@@ -573,11 +578,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if (els.syncStepsRow) {
       els.syncStepsRow.querySelectorAll("button[data-sync-delta]").forEach((btn) => {
-        btn.disabled = !isVideo;
+        btn.disabled = !canSync;
       });
     }
     if (els.syncOffsetSlider) {
-      els.syncOffsetSlider.disabled = !isVideo;
+      els.syncOffsetSlider.disabled = !canSync;
       const clamped = Math.max(-15, Math.min(15, sec));
       if (document.activeElement !== els.syncOffsetSlider) {
         els.syncOffsetSlider.value = clamped.toFixed(1);
@@ -594,19 +599,25 @@ document.addEventListener("DOMContentLoaded", async () => {
       syncPopupSliderProps(els.syncOffsetSlider);
     }
     if (els.syncExactInput) {
-      els.syncExactInput.disabled = !isVideo;
+      els.syncExactInput.disabled = !canSync;
       if (document.activeElement !== els.syncExactInput) {
         const digits = Math.abs(Math.round(Math.abs(sec) * 10) - Math.abs(sec) * 10) < 0.001 ? 1 : 2;
         els.syncExactInput.value = sec.toFixed(digits);
       }
     }
     if (els.syncResetBtn) {
-      els.syncResetBtn.disabled = !isVideo || ms === 0;
+      els.syncResetBtn.disabled = !canSync || ms === 0;
+    }
+    if (els.syncResetPosBtn) {
+      els.syncResetPosBtn.style.display = isVideo && lastCaptionSync.hasCustomPosition ? "block" : "none";
     }
     if (els.syncTrackStatus) {
       if (!isVideo) {
         els.syncTrackStatus.textContent = I18N.syncNoVideo || "Open a Bilibili video page to adjust its subtitle timing.";
         els.syncTrackStatus.className = "sync-status-line";
+      } else if (!hasSubs) {
+        els.syncTrackStatus.textContent = I18N.syncNoSubtitles || "No subtitles available on this video";
+        els.syncTrackStatus.className = "sync-status-line warn";
       } else if (lastCaptionSync.subtitlesClosed) {
         els.syncTrackStatus.textContent = I18N.syncTrackOff || "Subtitles are turned off in player";
         els.syncTrackStatus.className = "sync-status-line warn";
@@ -649,10 +660,12 @@ document.addEventListener("DOMContentLoaded", async () => {
           isVideo: false,
           videoKey: "",
           offsetMs: 0,
+          hasSubtitlesAvailable: false,
           hasTrack: false,
           cueCount: 0,
           subtitlesClosed: false,
           activeLan: "",
+          hasCustomPosition: false,
         });
         return;
       }
@@ -667,10 +680,12 @@ document.addEventListener("DOMContentLoaded", async () => {
               isVideo: true,
               videoKey: "",
               offsetMs: 0,
+              hasSubtitlesAvailable: false,
               hasTrack: false,
               cueCount: 0,
               subtitlesClosed: false,
               activeLan: "",
+              hasCustomPosition: false,
             });
           }
         });
@@ -1156,7 +1171,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (chrome?.storage?.onChanged && window.BTE?.CacheStore) {
     let cacheRefresh = null;
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === "local" && changes.bteSubtitleOffsetsV1) {
+      if (area === "local" && (changes.bteSubtitleOffsetsV1 || changes.bteSubtitlePosV1)) {
         refreshCaptionSync();
       }
       if (area !== "local" || !Object.keys(changes).some(window.BTE.CacheStore.isCacheKey)) return;
@@ -1293,6 +1308,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   els.syncResetBtn?.addEventListener("click", () => {
     sendCaptionSyncUpdate({ reset: true, showHud: true });
+  });
+  els.syncResetPosBtn?.addEventListener("click", () => {
+    sendCaptionSyncUpdate({ resetPosition: true, showHud: true }, I18N.syncPosReset || "Position reset");
   });
 
   els.areaPage.addEventListener("change", () => persist({ areas: { page: els.areaPage.checked } }));
