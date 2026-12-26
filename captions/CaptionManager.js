@@ -186,6 +186,19 @@
   const CAPTION_TRACK_STORE_KEY = "bteSubtitleTracksV1";
   const CAPTION_TRACK_STORE_LIMIT = 30;
   const CAPTION_TRACK_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+  const CAPTION_OFFSET_STORE_KEY = "bteSubtitleOffsetsV1";
+  const CAPTION_OFFSET_STORE_LIMIT = 200;
+  const CAPTION_OFFSET_MIN_MS = -600000;
+  const CAPTION_OFFSET_MAX_MS = 600000;
+  const VIDEO_SYNC_EVENTS = ["timeupdate", "seeking", "seeked", "play", "pause", "ratechange"];
+  const SUBTITLE_BRIDGE_HOST_RE = /(\.hdslb\.com|\.bilivideo\.com|subtitle\.bilibili\.com)/i;
+
+  function clampOffsetMs(value) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return 0;
+    const rounded = Math.round(num / 10) * 10;
+    return Math.max(CAPTION_OFFSET_MIN_MS, Math.min(CAPTION_OFFSET_MAX_MS, rounded));
+  }
 
   function storageGet(key) {
     const area = globalThis.chrome && chrome.storage && chrome.storage.local;
@@ -286,7 +299,27 @@
       this.lastSeekAt = 0;
       this.captionLatencyMs = 0;
       this.bridgeListenerAttached = false;
+      this.subtitleOffsetMs = 0;
+      this.subtitleOffsetVideoKey = "";
+      this.offsetPersistTimer = null;
+      this.offsetStorageListenerAttached = false;
+      this.syncOverlayWrap = null;
+      this.syncOverlayLayer = null;
+      this.syncOverlayPos = null;
+      this.syncOverlayGroup = null;
+      this.syncOverlaySignature = "";
+      this.syncRafId = null;
+      this.syncLineOriginals = new WeakMap();
+      this.cachedNativeFontSize = "";
+      this.cachedNativeBottom = "";
+      this.cachedNativeColor = "";
+      this.cachedNativeTextShadow = "";
+      this.cachedNativeBg = "";
+      this.cachedNativeFontFamily = "";
+      this.syncUI = typeof ROOT.SubtitleSyncUI === "function" ? new ROOT.SubtitleSyncUI(this) : null;
       this.handleVideoSignal = this.handleVideoSignal.bind(this);
+      this.handleVideoSyncTick = this.handleVideoSyncTick.bind(this);
+      this.handleOffsetStorageChange = this.handleOffsetStorageChange.bind(this);
       this.handleProgressHover = this.handleProgressHover.bind(this);
       this.hoverTimer = null;
       this.lastHoverPrefetchAt = 0;
@@ -298,6 +331,10 @@
     // The Chinese line behind a translated subtitle element (for hover-to-compare).
     originalFor(element) {
       for (let el = element, depth = 0; el && depth < 3; el = el.parentElement, depth += 1) {
+        const syncOrig = this.syncLineOriginals.get(el);
+        if (syncOrig && normalizeLine(el.textContent) !== normalizeLine(syncOrig)) {
+          return syncOrig;
+        }
         const state = this.elementState.get(el);
         if (state && state.original && state.injected && normalizeLine(el.textContent) !== normalizeLine(state.original)) {
           return state.original;
@@ -316,7 +353,7 @@
         if (!track) return;
         const url = typeof track === "string" ? track : track.url;
         if (!url || typeof url !== "string") return;
-        if (!/(\.hdslb\.com|\.bilivideo\.com)/i.test(url)) return;
+        if (!SUBTITLE_BRIDGE_HOST_RE.test(url)) return;
         const known = this.bridgeTracks.get(url);
         if (known) {
           if (!known.lan && track && track.lan) {
@@ -335,7 +372,7 @@
       };
       if (data.kind === "subtitleBody") {
         const url = data.data && data.data.url;
-        if (!url || !/(\.hdslb\.com|\.bilivideo\.com)/i.test(url)) return;
+        if (!url || !SUBTITLE_BRIDGE_HOST_RE.test(url)) return;
         let parsed = null;
         try {
           parsed = JSON.parse(String((data.data && data.data.text) || ""));
@@ -479,6 +516,15 @@
         window.addEventListener("message", this.handleBridgeMessage);
         this.bridgeListenerAttached = true;
       }
+      if (
+        !this.offsetStorageListenerAttached &&
+        globalThis.chrome &&
+        globalThis.chrome.storage &&
+        globalThis.chrome.storage.onChanged
+      ) {
+        globalThis.chrome.storage.onChanged.addListener(this.handleOffsetStorageChange);
+        this.offsetStorageListenerAttached = true;
+      }
       this.requestBridgeSubtitles();
     }
 
@@ -497,12 +543,23 @@
         this.lastUrl = location.href;
         this.clearVideoCaches();
         this.restoreOriginalCaptions();
+        if (!sameVideo) {
+          this.subtitleOffsetMs = 0;
+          this.subtitleOffsetVideoKey = "";
+          this.teardownSyncedOverlay();
+        }
         if (previous) this.reuseSubtitles(previous);
       }
       this.start();
+      if (!sameVideo) {
+        void this.loadOffsetForCurrentVideo();
+      }
       this.bindVideoSignals();
       this.prefetchCurrentVideo(false);
       this.applyToActiveSubtitleNodes();
+      this.syncOverlaySignature = "";
+      this.renderSyncedOverlay();
+      this.syncUI?.refresh();
     }
 
     reuseSubtitles(previous) {
@@ -512,6 +569,7 @@
         context: previous.context,
         map: new Map(),
         timed: previous.timed.map((line) => ({ ...line, translated: null })),
+        maxCueDuration: previous.maxCueDuration || 10,
         groups: previous.groups,
         groupOf: previous.groupOf,
         sourceSet: previous.sourceSet,
@@ -559,6 +617,8 @@
       this.bindVideoSignals();
       this.prefetchCurrentVideo(true);
       this.startPolling();
+      void this.loadOffsetForCurrentVideo();
+      this.syncUI?.start();
       if (!this.hoverBound) {
         document.addEventListener("pointermove", this.handleProgressHover, { passive: true, capture: true });
         this.hoverBound = true;
@@ -568,6 +628,13 @@
     stop(options) {
       const restore = !!options?.restore;
       this.running = false;
+      this.syncUI?.stop();
+      this.stopSyncLoop();
+      this.teardownSyncedOverlay();
+      if (this.offsetPersistTimer) {
+        clearTimeout(this.offsetPersistTimer);
+        this.offsetPersistTimer = null;
+      }
       if (this.hoverBound) {
         document.removeEventListener("pointermove", this.handleProgressHover, { capture: true });
         this.hoverBound = false;
@@ -681,8 +748,9 @@
       if (!video || !(Number(video.duration) > 0) || !(rect.width > 100)) return;
       if (this.captionsLookHidden(payload)) return;
       const fraction = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      const at = fraction * Number(video.duration);
-      const now = this.playbackState().time;
+      const offsetSec = this.getOffsetSeconds();
+      const at = Math.max(0, fraction * Number(video.duration) - offsetSec);
+      const now = Math.max(0, this.playbackState().time - offsetSec);
       if (at >= now - 2 && at <= now + this.aheadHorizonSeconds(this.playbackState())) return;
       const lines = [];
       const timed = payload.timed;
@@ -709,6 +777,16 @@
       }
     }
 
+    handleVideoSyncTick(event) {
+      if (!this.canRun() || this.subtitleOffsetMs === 0) return;
+      if (event && event.type === "play") {
+        this.startSyncLoop();
+      } else if (event && event.type === "pause") {
+        this.stopSyncLoop();
+      }
+      this.renderSyncedOverlay();
+    }
+
     bindVideoSignals() {
       this.unbindVideoSignals();
       this.videoWatchTimer = setInterval(() => {
@@ -720,7 +798,15 @@
         VIDEO_EVENTS.forEach((eventName) => {
           this.videoElement.addEventListener(eventName, this.handleVideoSignal, { passive: true });
         });
+        VIDEO_SYNC_EVENTS.forEach((eventName) => {
+          this.videoElement.addEventListener(eventName, this.handleVideoSyncTick, { passive: true });
+        });
         this.prefetchCurrentVideo(true);
+        this.syncUI?.ensureMounted();
+        if (this.subtitleOffsetMs !== 0) {
+          this.renderSyncedOverlay();
+          if (!this.videoElement.paused) this.startSyncLoop();
+        }
       }, 250);
     }
 
@@ -729,15 +815,468 @@
         VIDEO_EVENTS.forEach((eventName) => {
           this.videoElement.removeEventListener(eventName, this.handleVideoSignal);
         });
+        VIDEO_SYNC_EVENTS.forEach((eventName) => {
+          this.videoElement.removeEventListener(eventName, this.handleVideoSyncTick);
+        });
       }
       this.videoElement = null;
+    }
+
+    currentOffsetVideoKey() {
+      const ctx = this.extractVideoContext();
+      if (ctx.bvid) return `bv:${ctx.bvid}:p${ctx.pageNumber || 1}`;
+      if (ctx.epId) return `ep:${ctx.epId}`;
+      if (ctx.aid) return `av:${ctx.aid}:p${ctx.pageNumber || 1}`;
+      if (ctx.cid) return `cid:${ctx.cid}`;
+      return videoIdentity(location.href) || "";
+    }
+
+    getOffsetSeconds() {
+      return (this.subtitleOffsetMs || 0) / 1000;
+    }
+
+    getEffectiveSubtitleTime(videoTime) {
+      const t = Number.isFinite(videoTime) ? videoTime : this.getVideoCurrentTime();
+      return t - this.getOffsetSeconds();
+    }
+
+    getSubtitleSyncState() {
+      const payload = this.currentSubtitleData;
+      const cueCount = payload && Array.isArray(payload.timed) ? payload.timed.length : 0;
+      return {
+        isVideo: this.isVideoRoute(),
+        videoKey: this.subtitleOffsetVideoKey || this.currentOffsetVideoKey(),
+        offsetMs: this.subtitleOffsetMs || 0,
+        hasTrack: cueCount > 0,
+        cueCount,
+        subtitlesClosed: this.areNativeSubtitlesClosed(),
+        activeLan: this.activeLan || "",
+      };
+    }
+
+    async loadOffsetForCurrentVideo() {
+      if (!this.isVideoRoute()) {
+        this.subtitleOffsetVideoKey = "";
+        this.subtitleOffsetMs = 0;
+        this.teardownSyncedOverlay();
+        return;
+      }
+      const key = this.currentOffsetVideoKey();
+      this.subtitleOffsetVideoKey = key;
+      let storedMs = 0;
+      if (key) {
+        try {
+          const store = await storageGet(CAPTION_OFFSET_STORE_KEY);
+          const entry = store && store[key];
+          if (entry && Number.isFinite(Number(entry.offsetMs))) {
+            storedMs = clampOffsetMs(entry.offsetMs);
+          }
+        } catch (_error) {
+        }
+      }
+      if (this.currentOffsetVideoKey() !== key) return;
+      this.subtitleOffsetMs = storedMs;
+      this.applySubtitleOffsetChange({ persist: false, showHud: false });
+    }
+
+    async persistSubtitleOffset(videoKey, offsetMs) {
+      if (!videoKey) return;
+      try {
+        const store = (await storageGet(CAPTION_OFFSET_STORE_KEY)) || {};
+        if (!offsetMs) {
+          if (Object.prototype.hasOwnProperty.call(store, videoKey)) {
+            delete store[videoKey];
+            await storageSet(CAPTION_OFFSET_STORE_KEY, store);
+          }
+          return;
+        }
+        store[videoKey] = { offsetMs, updatedAt: Date.now() };
+        const keys = Object.keys(store);
+        if (keys.length > CAPTION_OFFSET_STORE_LIMIT) {
+          keys
+            .sort((a, b) => (store[a]?.updatedAt || 0) - (store[b]?.updatedAt || 0))
+            .slice(0, keys.length - CAPTION_OFFSET_STORE_LIMIT)
+            .forEach((stale) => delete store[stale]);
+        }
+        await storageSet(CAPTION_OFFSET_STORE_KEY, store);
+      } catch (_error) {
+      }
+    }
+
+    handleOffsetStorageChange(changes, areaName) {
+      if (areaName !== "local" || !changes || !changes[CAPTION_OFFSET_STORE_KEY]) return;
+      if (!this.running || !this.isVideoRoute()) return;
+      const key = this.currentOffsetVideoKey();
+      if (!key) return;
+      const store = changes[CAPTION_OFFSET_STORE_KEY].newValue || {};
+      const nextMs = store[key] ? clampOffsetMs(store[key].offsetMs) : 0;
+      if (nextMs === this.subtitleOffsetMs && key === this.subtitleOffsetVideoKey) return;
+      this.subtitleOffsetVideoKey = key;
+      this.subtitleOffsetMs = nextMs;
+      this.applySubtitleOffsetChange({ persist: false, showHud: false });
+    }
+
+    setSubtitleOffsetMs(offsetMs, options) {
+      const clamped = clampOffsetMs(offsetMs);
+      const key = this.currentOffsetVideoKey();
+      this.subtitleOffsetVideoKey = key;
+      this.subtitleOffsetMs = clamped;
+      this.applySubtitleOffsetChange({
+        persist: options?.persist !== false,
+        debouncePersist: !!options?.debouncePersist,
+        showHud: !!options?.showHud,
+      });
+      return this.getSubtitleSyncState();
+    }
+
+    nudgeSubtitleOffsetMs(deltaMs, options) {
+      const next = (this.subtitleOffsetMs || 0) + (Number(deltaMs) || 0);
+      return this.setSubtitleOffsetMs(next, options);
+    }
+
+    resetSubtitleOffset(options) {
+      return this.setSubtitleOffsetMs(0, options);
+    }
+
+    applySubtitleOffsetChange(options) {
+      const key = this.subtitleOffsetVideoKey || this.currentOffsetVideoKey();
+      if (options && options.persist && key) {
+        if (this.offsetPersistTimer) {
+          clearTimeout(this.offsetPersistTimer);
+          this.offsetPersistTimer = null;
+        }
+        const value = this.subtitleOffsetMs;
+        if (options.debouncePersist) {
+          this.offsetPersistTimer = setTimeout(() => {
+            this.offsetPersistTimer = null;
+            void this.persistSubtitleOffset(key, value);
+          }, 150);
+        } else {
+          void this.persistSubtitleOffset(key, value);
+        }
+      }
+
+      this.syncOverlaySignature = "";
+      if (this.subtitleOffsetMs === 0) {
+        this.stopSyncLoop();
+        this.teardownSyncedOverlay();
+        this.applyToActiveSubtitleNodes();
+      } else {
+        this.captionDueUnseenMs = 0;
+        this.lastCaptionSeenAt = Date.now();
+        this.renderSyncedOverlay();
+        const video = this.videoElement || document.querySelector("video");
+        if (video && !video.paused) this.startSyncLoop();
+        if (this.currentSubtitleData && this.currentVideoCacheKey) {
+          this.enqueueWindowPrefetch(this.currentVideoCacheKey, this.currentSubtitleData);
+        } else {
+          this.prefetchCurrentVideo(false).catch(() => {});
+        }
+      }
+      this.syncUI?.refresh();
+      if (options && options.showHud) {
+        this.syncUI?.flashHud(this.subtitleOffsetMs);
+      }
+    }
+
+    syncActiveLanFromMenu() {
+      const activeItem = document.querySelector(
+        ".bpx-player-ctrl-subtitle .bpx-player-ctrl-subtitle-language-item.bpx-state-active[data-lan]"
+      );
+      const lan = activeItem ? String(activeItem.getAttribute("data-lan") || "").trim() : "";
+      if (lan && lan !== this.activeLan) {
+        this.activeLan = lan;
+        const video = videoIdentity(location.href);
+        if (!this.preferredTrack || this.preferredTrack.video !== video || this.preferredTrack.lan !== lan) {
+          this.preferredTrack = { url: "", lan, video, at: Date.now() };
+          this.prefetchCurrentVideo(false).catch(() => {});
+        }
+      }
+    }
+
+    areNativeSubtitlesClosed() {
+      const closeActive = document.querySelector(
+        ".bpx-player-ctrl-subtitle .bpx-player-ctrl-subtitle-close-switch.bpx-state-active, " +
+          ".bpx-player-ctrl-subtitle [class*='subtitle-close'][class*='bpx-state-active']"
+      );
+      if (closeActive) return true;
+      const langItems = document.querySelectorAll(
+        ".bpx-player-ctrl-subtitle .bpx-player-ctrl-subtitle-language-item"
+      );
+      if (langItems.length > 0) {
+        const hasActive = !!document.querySelector(
+          ".bpx-player-ctrl-subtitle .bpx-player-ctrl-subtitle-language-item.bpx-state-active"
+        );
+        if (!hasActive) {
+          const nativeText = document.querySelector(
+            ".bili-subtitle-x-subtitle-panel-text, .bpx-player-subtitle-item-text"
+          );
+          if (!nativeText || !String(nativeText.textContent || "").trim()) return true;
+        }
+      }
+      return false;
+    }
+
+    findSubtitleWrap() {
+      return (
+        document.querySelector(".bpx-player-subtitle-wrap") ||
+        document.querySelector(".bilibili-player-video-subtitle") ||
+        document.querySelector("[class*='subtitle-wrap']") ||
+        null
+      );
+    }
+
+    captureNativeSubtitleStyle(wrap) {
+      if (!wrap) return;
+      const panel = wrap.querySelector(".bili-subtitle-x-subtitle-panel");
+      if (panel) {
+        if (panel.style.color) this.cachedNativeColor = panel.style.color;
+        if (panel.style.textShadow) this.cachedNativeTextShadow = panel.style.textShadow;
+      }
+      const pos = wrap.querySelector(".bili-subtitle-x-subtitle-panel-position");
+      if (pos && pos.style.bottom) {
+        const px = Number.parseFloat(pos.style.bottom);
+        if (Number.isFinite(px) && px >= 0) this.cachedNativeBottom = pos.style.bottom;
+      }
+      const group = wrap.querySelector(".bili-subtitle-x-subtitle-panel-major-group");
+      if (group && group.style.fontSize) {
+        const px = Number.parseFloat(group.style.fontSize);
+        if (Number.isFinite(px) && px >= 10) this.cachedNativeFontSize = group.style.fontSize;
+      }
+      const textEl = wrap.querySelector(".bili-subtitle-x-subtitle-panel-text, .bpx-player-subtitle-item-text");
+      if (textEl) {
+        if (textEl.style.background) this.cachedNativeBg = textEl.style.background;
+        if (textEl.style.fontFamily) this.cachedNativeFontFamily = textEl.style.fontFamily;
+      }
+    }
+
+    ensureSyncOverlay(wrap) {
+      if (
+        this.syncOverlayLayer &&
+        this.syncOverlayLayer.isConnected &&
+        this.syncOverlayLayer.parentNode === wrap
+      ) {
+        return this.syncOverlayLayer;
+      }
+      this.teardownSyncedOverlay();
+      const layer = document.createElement("div");
+      layer.className = "bte-sync-subtitle-layer";
+      layer.setAttribute("data-bte-owned", "1");
+      const pos = document.createElement("div");
+      pos.className = "bte-sync-subtitle-position";
+      const group = document.createElement("div");
+      group.className = "bte-sync-subtitle-group";
+      pos.appendChild(group);
+      layer.appendChild(pos);
+      wrap.appendChild(layer);
+      this.syncOverlayWrap = wrap;
+      this.syncOverlayLayer = layer;
+      this.syncOverlayPos = pos;
+      this.syncOverlayGroup = group;
+      this.syncOverlaySignature = "";
+      return layer;
+    }
+
+    teardownSyncedOverlay() {
+      if (this.syncOverlayWrap) {
+        this.syncOverlayWrap.classList.remove("bte-subtitle-sync-active");
+      }
+      if (this.syncOverlayLayer && this.syncOverlayLayer.parentNode) {
+        this.syncOverlayLayer.parentNode.removeChild(this.syncOverlayLayer);
+      }
+      this.syncOverlayWrap = null;
+      this.syncOverlayLayer = null;
+      this.syncOverlayPos = null;
+      this.syncOverlayGroup = null;
+      this.syncOverlaySignature = "";
+    }
+
+    startSyncLoop() {
+      if (this.syncRafId || typeof requestAnimationFrame !== "function") return;
+      const tick = () => {
+        this.syncRafId = null;
+        if (!this.canRun() || this.subtitleOffsetMs === 0 || !this.isVideoRoute()) return;
+        this.renderSyncedOverlay();
+        const video = this.videoElement || document.querySelector("video");
+        if (video && !video.paused && !document.hidden) {
+          this.syncRafId = requestAnimationFrame(tick);
+        }
+      };
+      this.syncRafId = requestAnimationFrame(tick);
+    }
+
+    stopSyncLoop() {
+      if (this.syncRafId && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(this.syncRafId);
+      }
+      this.syncRafId = null;
+    }
+
+    findActiveTimedLines(effectiveTime) {
+      if (!this.currentSubtitleData || !Array.isArray(this.currentSubtitleData.timed)) return [];
+      const timed = this.currentSubtitleData.timed;
+      if (!timed.length || !Number.isFinite(effectiveTime) || effectiveTime < 0) return [];
+
+      // Find first index whose `from` is strictly greater than effectiveTime.
+      let lo = 0;
+      let hi = timed.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (Number(timed[mid].from) <= effectiveTime) lo = mid + 1;
+        else hi = mid;
+      }
+
+      const maxDuration = Math.max(8, Number(this.currentSubtitleData.maxCueDuration) || 12);
+      const matches = [];
+      for (let i = lo - 1; i >= 0; i -= 1) {
+        const entry = timed[i];
+        const from = Number(entry.from);
+        const to = Number(entry.to);
+        if (effectiveTime - from > maxDuration + 1 && matches.length > 0) break;
+        if (effectiveTime - from > maxDuration + 30) break;
+        if (from <= effectiveTime && effectiveTime <= to) {
+          matches.push(entry);
+        }
+      }
+      matches.reverse();
+      return matches;
+    }
+
+    renderSyncedOverlay() {
+      if (!this.canRun() || !this.isVideoRoute() || this.subtitleOffsetMs === 0) {
+        this.teardownSyncedOverlay();
+        return;
+      }
+      const wrap = this.findSubtitleWrap();
+      if (!wrap) return;
+      this.captureNativeSubtitleStyle(wrap);
+
+      const payload = this.currentSubtitleData;
+      const hasTrack = !!(payload && Array.isArray(payload.timed) && payload.timed.length > 0);
+      if (!hasTrack || this.areNativeSubtitlesClosed()) {
+        wrap.classList.remove("bte-subtitle-sync-active");
+        if (this.syncOverlayLayer) this.syncOverlayLayer.style.display = "none";
+        this.syncOverlaySignature = "";
+        return;
+      }
+
+      this.ensureSyncOverlay(wrap);
+      wrap.classList.add("bte-subtitle-sync-active");
+      this.lastCaptionSeenAt = Date.now();
+      this.captionDueUnseenMs = 0;
+
+      const effectiveTime = this.getEffectiveSubtitleTime();
+      const activeCues = this.findActiveTimedLines(effectiveTime);
+      const blurLearn =
+        !!(this.settings && this.settings.learn && this.settings.learn.blurCaption) &&
+        (this.settings?.bilingual?.captions || "off") === "off";
+
+      const renderedLines = [];
+      const seenText = new Set();
+      activeCues.forEach((cue) => {
+        const original = cue.original;
+        if (!original) return;
+        let translated = this.resolveTranslationForLine(original);
+        if (!translated) {
+          const quick =
+            this.translationManager.peekCached(original, {
+              area: "captions",
+              sourceLanguage: "zh-CN",
+              targetLanguage: this.settings?.targetLanguage || "en",
+            }) ||
+            this.translationManager.peekCached(original, {
+              area: "captions",
+              targetLanguage: this.settings?.targetLanguage || "en",
+            });
+          if (quick && quick.translation) {
+            payload.map.set(original, quick.translation);
+            translated = quick.translation;
+          }
+        }
+        let displayText = original;
+        let hasTranslation = false;
+        if (translated) {
+          const shaped = this.keepLineBreakShape(original, translated);
+          displayText = this.formatCaption(original, shaped);
+          hasTranslation = true;
+        } else if (this.containsCjkText(original)) {
+          if (this.currentVideoCacheKey) {
+            this.enqueueWindowPrefetch(this.currentVideoCacheKey, payload, original);
+          }
+          this.queueFallbackCaptionTranslation(original, { force: true });
+        }
+        if (seenText.has(displayText)) return;
+        seenText.add(displayText);
+        renderedLines.push({
+          original,
+          displayText,
+          blur: blurLearn && hasTranslation,
+        });
+      });
+
+      const wrapWidth = wrap.clientWidth || 720;
+      const fallbackFontSize = `${Math.max(15, Math.min(34, Math.round(wrapWidth * 0.025)))}px`;
+      const fontSize = this.cachedNativeFontSize || fallbackFontSize;
+      const bottom = this.cachedNativeBottom || "52px";
+      const color = this.cachedNativeColor || "#ffffff";
+      const textShadow = this.cachedNativeTextShadow || "none";
+      const bg = this.cachedNativeBg || "rgba(24, 25, 28, 0.87)";
+      const fontFamily = this.cachedNativeFontFamily || "'-apple-system', 'Segoe UI', system-ui, sans-serif";
+
+      const signature = JSON.stringify({
+        lines: renderedLines.map((l) => [l.displayText, l.blur]),
+        fontSize,
+        bottom,
+        color,
+        textShadow,
+        bg,
+        fontFamily,
+      });
+      if (signature === this.syncOverlaySignature) return;
+      this.syncOverlaySignature = signature;
+
+      if (!renderedLines.length) {
+        this.syncOverlayLayer.style.display = "none";
+        this.syncOverlayGroup.textContent = "";
+        return;
+      }
+
+      this.syncOverlayLayer.style.display = "block";
+      this.syncOverlayLayer.style.color = color;
+      this.syncOverlayLayer.style.textShadow = textShadow;
+      this.syncOverlayPos.style.bottom = bottom;
+      this.syncOverlayGroup.style.fontSize = fontSize;
+
+      const frag = document.createDocumentFragment();
+      renderedLines.forEach((line) => {
+        const row = document.createElement("div");
+        row.className = "bte-sync-subtitle-row";
+        const span = document.createElement("span");
+        span.className = "bte-sync-subtitle-line";
+        span.setAttribute("role", "caption");
+        span.style.background = bg;
+        span.style.fontFamily = fontFamily;
+        span.textContent = line.displayText;
+        if (line.blur) span.classList.add("bte-caption-blur");
+        this.syncLineOriginals.set(span, line.original);
+        row.appendChild(span);
+        frag.appendChild(row);
+      });
+      this.syncOverlayGroup.replaceChildren(frag);
     }
 
     startPolling() {
       if (!this.subtitlePoll) {
         this.subtitlePoll = setInterval(() => {
           if (!this.canRun()) return;
-          if (Date.now() - this.lastCaptionScanAt >= CAPTION_FULL_SCAN_MS) {
+          this.syncActiveLanFromMenu();
+          if (this.subtitleOffsetMs !== 0) {
+            this.renderSyncedOverlay();
+            const video = this.videoElement || document.querySelector("video");
+            if (video && !video.paused && !this.syncRafId && !document.hidden) {
+              this.startSyncLoop();
+            }
+          } else if (Date.now() - this.lastCaptionScanAt >= CAPTION_FULL_SCAN_MS) {
             this.applyToActiveSubtitleNodes();
           } else {
             this.applyToKnownCaptionNodes();
@@ -770,12 +1309,19 @@
             this.lastUrl = location.href;
             this.clearVideoCaches();
             this.restoreOriginalCaptions();
+            this.subtitleOffsetMs = 0;
+            this.subtitleOffsetVideoKey = "";
+            this.stopSyncLoop();
+            this.teardownSyncedOverlay();
             if (this.isVideoRoute() && this.settings.areas.captions) {
               this.bindVideoSignals();
               this.prefetchCurrentVideo(true);
+              void this.loadOffsetForCurrentVideo();
+              this.syncUI?.start();
             } else {
               this.clearVideoCaches();
               this.unbindVideoSignals();
+              this.syncUI?.stop();
             }
           }
         }, 900);
@@ -1304,6 +1850,7 @@
 
     captionsLookHidden(payload) {
       if (!payload || !Array.isArray(payload.timed) || !payload.timed.length) return false;
+      if (this.subtitleOffsetMs !== 0 && !this.areNativeSubtitlesClosed()) return false;
       if (this.lastCaptionSeenAt < (payload.createdAt || 0) - 15000) return true;
       return this.captionDueUnseenMs > 2500;
     }
@@ -1314,15 +1861,20 @@
       this.visibilityTickAt = nowMs;
       const payload = this.currentSubtitleData;
       if (!payload || !Array.isArray(payload.timed) || !payload.timed.length) return;
+      if (this.subtitleOffsetMs !== 0 && !this.areNativeSubtitlesClosed()) {
+        this.captionDueUnseenMs = 0;
+        return;
+      }
       if (nowMs - this.lastCaptionSeenAt < 300) {
         this.captionDueUnseenMs = 0;
         return;
       }
       const play = this.playbackState();
       if (play.paused || play.hidden) return;
-      const index = this.findTimedIndexAt(payload.timed, play.time);
+      const effectiveTime = Math.max(0, play.time - this.getOffsetSeconds());
+      const index = this.findTimedIndexAt(payload.timed, effectiveTime);
       const line = payload.timed[index];
-      if (line && Number(line.from) <= play.time && play.time <= Number(line.to)) {
+      if (line && Number(line.from) <= effectiveTime && effectiveTime <= Number(line.to)) {
         this.captionDueUnseenMs = (this.captionDueUnseenMs || 0) + elapsed;
       }
     }
@@ -1483,7 +2035,7 @@
     }
 
     selectPriorityLines(timed, uniqueLines) {
-      const now = this.getVideoCurrentTime();
+      const now = Math.max(0, this.getEffectiveSubtitleTime());
       const preferred = [];
       const seen = new Set();
 
@@ -1592,6 +2144,10 @@
         }));
         this.videoCache.set(cacheKey, payload);
         this.applyToActiveSubtitleNodes();
+        if (this.subtitleOffsetMs !== 0) {
+          this.syncOverlaySignature = "";
+          this.renderSyncedOverlay();
+        }
       }, 40);
     }
 
@@ -1644,14 +2200,15 @@
       const force = !!focusLine;
       const play = this.playbackState();
       if (!force && (play.hidden || this.captionsLookHidden(payload))) return;
-      const frontier = this.bufferFrontier(payload, play.time);
+      const effectiveNow = Math.max(0, play.time - this.getOffsetSeconds());
+      const frontier = this.bufferFrontier(payload, effectiveNow);
       if (frontier.lead === Infinity) return;
       const high = Math.max(this.aheadHorizonSeconds(play), force ? CAPTION_URGENT_WATCH_SECONDS * play.rate : 0);
       const low = Math.min(high, this.bufferLowWaterSeconds(play));
       if (!force && frontier.lead > low) return;
 
       const timed = payload.timed;
-      const limitTime = play.time + high;
+      const limitTime = effectiveNow + high;
       const lines = [];
       const seen = new Set();
       for (let i = frontier.index; i < timed.length && lines.length < CAPTION_REFILL_MAX_LINES; i += 1) {
@@ -1681,7 +2238,7 @@
       if (hadCacheHit) this.schedulePartialRefresh(cacheKey, payload);
       if (!uncached.length) return;
 
-      const urgentUntil = play.time + CAPTION_URGENT_WATCH_SECONDS * play.rate;
+      const urgentUntil = effectiveNow + CAPTION_URGENT_WATCH_SECONDS * play.rate;
       const urgent = [];
       const rest = [];
       uncached.forEach((line) => {
@@ -1901,6 +2458,11 @@
         }
         if (this.currentSubtitleData) {
           this.applyToActiveSubtitleNodes();
+          if (this.subtitleOffsetMs !== 0) {
+            this.syncOverlaySignature = "";
+            this.renderSyncedOverlay();
+          }
+          this.syncUI?.refresh();
           this.ensureBackgroundFullPrefetch(cacheKey, this.currentSubtitleData);
           this.enqueueWindowPrefetch(cacheKey, this.currentSubtitleData);
         }
@@ -1943,12 +2505,18 @@
 
         const map = new Map();
         const timed = this.buildTimedEntries(primaryBody, map);
+        let maxCueDuration = 8;
+        timed.forEach((entry) => {
+          const span = Number(entry.to) - Number(entry.from);
+          if (Number.isFinite(span) && span > maxCueDuration) maxCueDuration = span;
+        });
         const { groups, groupOf } = this.buildSentenceGroups(timed);
 
         const payload = {
           context,
           map,
           timed,
+          maxCueDuration,
           groups,
           groupOf,
           sourceSet: seen,
@@ -1967,6 +2535,11 @@
         this.currentVideoCacheKey = cacheKey;
         this.currentSubtitleData = payload;
         this.applyToActiveSubtitleNodes();
+        if (this.subtitleOffsetMs !== 0) {
+          this.syncOverlaySignature = "";
+          this.renderSyncedOverlay();
+        }
+        this.syncUI?.refresh();
 
         const { preferred: priorityLines } = this.selectPriorityLines(timed, uniqueLines);
 
@@ -1978,6 +2551,11 @@
           payload.prefetchPhase = "background";
           this.videoCache.set(cacheKey, payload);
           this.applyToActiveSubtitleNodes();
+          if (this.subtitleOffsetMs !== 0) {
+            this.syncOverlaySignature = "";
+            this.renderSyncedOverlay();
+          }
+          this.syncUI?.refresh();
         }
 
         void (async () => {
@@ -2426,6 +3004,51 @@
           pointer-events: auto;
         }
         .bte-caption-blur:hover { filter: none; }
+        .bte-subtitle-sync-active > :not([data-bte-owned="1"]) {
+          opacity: 0 !important;
+          visibility: hidden !important;
+          pointer-events: none !important;
+        }
+        .bte-sync-subtitle-layer {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          z-index: 12;
+          text-align: center;
+          display: none;
+        }
+        .bte-sync-subtitle-position {
+          position: absolute;
+          left: 0;
+          right: 0;
+          bottom: 52px;
+          padding: 0 4%;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          pointer-events: none;
+        }
+        .bte-sync-subtitle-group {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 4px;
+          max-width: 100%;
+          line-height: 1.35;
+        }
+        .bte-sync-subtitle-row {
+          max-width: 100%;
+        }
+        .bte-sync-subtitle-line {
+          display: inline-block;
+          padding: 3px 10px;
+          border-radius: 4px;
+          white-space: pre-line;
+          word-break: break-word;
+          color: inherit;
+          text-shadow: inherit;
+          pointer-events: auto;
+        }
       `;
       (document.head || document.documentElement).appendChild(style);
     }

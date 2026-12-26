@@ -328,6 +328,52 @@
         respond({ success: true, settings: settingsManager?.getSettings() || null });
       }
 
+      if (msg?.type === "bte:getCaptionSync") {
+        const state = captionManager?.getSubtitleSyncState?.() || {
+          isVideo: false,
+          videoKey: "",
+          offsetMs: 0,
+          hasTrack: false,
+          cueCount: 0,
+          subtitlesClosed: false,
+          activeLan: "",
+        };
+        if (state.isVideo) {
+          respond({ success: true, state });
+          return false;
+        }
+        if (window.top === window.self) {
+          setTimeout(() => respond({ success: true, state }), 120);
+          return true;
+        }
+        return false;
+      }
+
+      if (msg?.type === "bte:setCaptionSync") {
+        if (!captionManager?.isVideoRoute?.()) {
+          return false;
+        }
+        const payload = msg.payload || {};
+        let state = null;
+        if (payload.reset) {
+          state = captionManager.resetSubtitleOffset({ showHud: payload.showHud !== false });
+        } else if (Number.isFinite(Number(payload.deltaMs))) {
+          state = captionManager.nudgeSubtitleOffsetMs(Number(payload.deltaMs), {
+            showHud: payload.showHud !== false,
+            debouncePersist: !!payload.debouncePersist,
+          });
+        } else if (Number.isFinite(Number(payload.offsetMs))) {
+          state = captionManager.setSubtitleOffsetMs(Number(payload.offsetMs), {
+            showHud: payload.showHud !== false,
+            debouncePersist: !!payload.debouncePersist,
+          });
+        } else {
+          state = captionManager.getSubtitleSyncState();
+        }
+        respond({ success: true, state });
+        return false;
+      }
+
       if (msg?.type === "bte:getEngineStatus") {
         const status = translationManager?.getEngineStatus?.() || null;
         // Content scripts run in every frame. Let only frames that actually translated something

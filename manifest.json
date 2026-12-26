@@ -90,6 +90,7 @@
         "translation/slang.js",
         "translation/TranslationManager.js",
         "dom/DomTranslator.js",
+        "captions/SubtitleSyncUI.js",
         "captions/CaptionManager.js",
         "main.js"
       ],

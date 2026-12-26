@@ -81,6 +81,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     verNew: document.getElementById("verNew"),
     fitTextToggle: document.getElementById("fitTextToggle"),
     properNounsToggle: document.getElementById("properNounsToggle"),
+    syncMenuPill: document.getElementById("syncMenuPill"),
+    syncNoVideoHint: document.getElementById("syncNoVideoHint"),
+    syncControlCard: document.getElementById("syncControlCard"),
+    syncOffsetDisplay: document.getElementById("syncOffsetDisplay"),
+    syncDirectionBadge: document.getElementById("syncDirectionBadge"),
+    syncDirectionDesc: document.getElementById("syncDirectionDesc"),
+    syncStepsRow: document.getElementById("syncStepsRow"),
+    syncOffsetSlider: document.getElementById("syncOffsetSlider"),
+    syncExactInput: document.getElementById("syncExactInput"),
+    syncTrackStatus: document.getElementById("syncTrackStatus"),
+    syncResetBtn: document.getElementById("syncResetBtn"),
   };
 
   const localVersion = chrome?.runtime?.getManifest?.().version || "0.0.0";
@@ -465,6 +476,235 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  let activeSyncTabId = null;
+  let lastCaptionSync = {
+    isVideo: false,
+    videoKey: "",
+    offsetMs: 0,
+    hasTrack: false,
+    cueCount: 0,
+    subtitlesClosed: false,
+    activeLan: "",
+  };
+
+  function formatSyncOffset(offsetMs) {
+    const ms = Math.round(Number(offsetMs) || 0);
+    if (ms === 0) return "0.0s";
+    const sec = ms / 1000;
+    const abs = Math.abs(sec);
+    const digits = Math.abs(Math.round(abs * 10) - abs * 10) < 0.001 ? 1 : 2;
+    return `${sec > 0 ? "+" : "-"}${abs.toFixed(digits)}s`;
+  }
+
+  function formatSyncAbsSec(offsetMs) {
+    const abs = Math.abs(Math.round(Number(offsetMs) || 0)) / 1000;
+    const digits = Math.abs(Math.round(abs * 10) - abs * 10) < 0.001 ? 1 : 2;
+    return abs.toFixed(digits);
+  }
+
+  function syncPopupSliderProps(slider) {
+    if (!slider) return;
+    slider.style.setProperty("--attr-min", slider.min || "-15");
+    slider.style.setProperty("--attr-max", slider.max || "15");
+    slider.style.setProperty("--control-value", slider.value || "0");
+  }
+
+  function isBiliVideoUrl(url) {
+    try {
+      const u = new URL(String(url || ""));
+      if (!(u.hostname === "bilibili.com" || u.hostname.endsWith(".bilibili.com"))) return false;
+      const path = u.pathname || "";
+      return (
+        path.includes("/video/") ||
+        path.includes("/bangumi/play/") ||
+        path.includes("/medialist/play/") ||
+        path.includes("/list/") ||
+        path.includes("/play/")
+      );
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  function renderCaptionSyncUI(state) {
+    lastCaptionSync = state || lastCaptionSync;
+    const isVideo = !!lastCaptionSync.isVideo;
+    const ms = Math.round(Number(lastCaptionSync.offsetMs) || 0);
+    const sec = ms / 1000;
+    const formatted = formatSyncOffset(ms);
+    const absFormatted = formatSyncAbsSec(ms);
+
+    if (els.syncMenuPill) {
+      if (isVideo && ms !== 0) {
+        els.syncMenuPill.textContent = formatted;
+        els.syncMenuPill.style.display = "inline-block";
+      } else {
+        els.syncMenuPill.textContent = "";
+        els.syncMenuPill.style.display = "none";
+      }
+    }
+    if (els.syncNoVideoHint) {
+      els.syncNoVideoHint.style.display = isVideo ? "none" : "block";
+    }
+    if (els.syncOffsetDisplay) {
+      els.syncOffsetDisplay.textContent = formatted;
+      els.syncOffsetDisplay.classList.toggle("active", isVideo && ms !== 0);
+    }
+    if (els.syncDirectionBadge) {
+      if (ms === 0) {
+        els.syncDirectionBadge.textContent = I18N.syncSynced || "Synced";
+        els.syncDirectionBadge.className = "sync-dir-badge";
+      } else if (ms < 0) {
+        els.syncDirectionBadge.textContent = I18N.syncEarlier || "Earlier";
+        els.syncDirectionBadge.className = "sync-dir-badge earlier";
+      } else {
+        els.syncDirectionBadge.textContent = I18N.syncLater || "Later";
+        els.syncDirectionBadge.className = "sync-dir-badge later";
+      }
+    }
+    if (els.syncDirectionDesc) {
+      if (ms === 0) {
+        els.syncDirectionDesc.textContent = I18N.syncDescZero || "Original subtitle timing";
+      } else if (ms < 0) {
+        els.syncDirectionDesc.textContent = (I18N.syncDescEarlier || "Subtitles appear {s}s earlier").replace("{s}", absFormatted);
+      } else {
+        els.syncDirectionDesc.textContent = (I18N.syncDescLater || "Subtitles appear {s}s later").replace("{s}", absFormatted);
+      }
+    }
+    if (els.syncStepsRow) {
+      els.syncStepsRow.querySelectorAll("button[data-sync-delta]").forEach((btn) => {
+        btn.disabled = !isVideo;
+      });
+    }
+    if (els.syncOffsetSlider) {
+      els.syncOffsetSlider.disabled = !isVideo;
+      const clamped = Math.max(-15, Math.min(15, sec));
+      if (document.activeElement !== els.syncOffsetSlider) {
+        els.syncOffsetSlider.value = clamped.toFixed(1);
+      }
+      els.syncOffsetSlider.setAttribute(
+        "aria-valuetext",
+        ms === 0
+          ? (I18N.syncDescZero || "Original subtitle timing")
+          : (ms < 0
+              ? (I18N.syncDescEarlier || "Subtitles appear {s}s earlier")
+              : (I18N.syncDescLater || "Subtitles appear {s}s later")
+            ).replace("{s}", absFormatted)
+      );
+      syncPopupSliderProps(els.syncOffsetSlider);
+    }
+    if (els.syncExactInput) {
+      els.syncExactInput.disabled = !isVideo;
+      if (document.activeElement !== els.syncExactInput) {
+        const digits = Math.abs(Math.round(Math.abs(sec) * 10) - Math.abs(sec) * 10) < 0.001 ? 1 : 2;
+        els.syncExactInput.value = sec.toFixed(digits);
+      }
+    }
+    if (els.syncResetBtn) {
+      els.syncResetBtn.disabled = !isVideo || ms === 0;
+    }
+    if (els.syncTrackStatus) {
+      if (!isVideo) {
+        els.syncTrackStatus.textContent = I18N.syncNoVideo || "Open a Bilibili video page to adjust its subtitle timing.";
+        els.syncTrackStatus.className = "sync-status-line";
+      } else if (lastCaptionSync.subtitlesClosed) {
+        els.syncTrackStatus.textContent = I18N.syncTrackOff || "Subtitles are turned off in player";
+        els.syncTrackStatus.className = "sync-status-line warn";
+      } else if (lastCaptionSync.hasTrack && lastCaptionSync.cueCount > 0) {
+        els.syncTrackStatus.textContent = (I18N.syncTrackReady || "{n} subtitle lines ready").replace("{n}", String(lastCaptionSync.cueCount));
+        els.syncTrackStatus.className = "sync-status-line ok";
+      } else {
+        els.syncTrackStatus.textContent = I18N.syncTrackWaiting || "Turn on CC subtitles in player to sync";
+        els.syncTrackStatus.className = "sync-status-line";
+      }
+    }
+  }
+
+  function findTargetVideoTab(callback) {
+    if (!chrome?.tabs?.query) {
+      callback(null);
+      return;
+    }
+    chrome.tabs.query({ active: true, currentWindow: true }, (activeTabs) => {
+      void chrome.runtime?.lastError;
+      const active = activeTabs && activeTabs[0];
+      if (active && isBiliVideoUrl(active.url)) {
+        callback(active);
+        return;
+      }
+      chrome.tabs.query({ url: ["*://*.bilibili.com/*", "*://bilibili.com/*"] }, (tabs) => {
+        void chrome.runtime?.lastError;
+        const list = (tabs || []).filter((t) => isBiliVideoUrl(t.url));
+        const tab = list.find((t) => t.active && t.highlighted) || list.find((t) => t.active) || list[0] || null;
+        callback(tab);
+      });
+    });
+  }
+
+  function refreshCaptionSync() {
+    findTargetVideoTab((tab) => {
+      if (!tab) {
+        activeSyncTabId = null;
+        renderCaptionSyncUI({
+          isVideo: false,
+          videoKey: "",
+          offsetMs: 0,
+          hasTrack: false,
+          cueCount: 0,
+          subtitlesClosed: false,
+          activeLan: "",
+        });
+        return;
+      }
+      activeSyncTabId = tab.id;
+      try {
+        chrome.tabs.sendMessage(tab.id, { type: "bte:getCaptionSync" }, (resp) => {
+          void chrome.runtime?.lastError;
+          if (resp && resp.success && resp.state) {
+            renderCaptionSyncUI(resp.state);
+          } else {
+            renderCaptionSyncUI({
+              isVideo: true,
+              videoKey: "",
+              offsetMs: 0,
+              hasTrack: false,
+              cueCount: 0,
+              subtitlesClosed: false,
+              activeLan: "",
+            });
+          }
+        });
+      } catch (_error) {
+        renderCaptionSyncUI({ ...lastCaptionSync, isVideo: false });
+      }
+    });
+  }
+
+  function sendCaptionSyncUpdate(payload, hint) {
+    const dispatch = (tabId) => {
+      if (!tabId) return;
+      try {
+        chrome.tabs.sendMessage(tabId, { type: "bte:setCaptionSync", payload }, (resp) => {
+          void chrome.runtime?.lastError;
+          if (resp && resp.success && resp.state) {
+            renderCaptionSyncUI(resp.state);
+            if (hint !== false) showHint(hint || I18N.syncUpdated || "Synced");
+          }
+        });
+      } catch (_error) {
+      }
+    };
+    if (activeSyncTabId) {
+      dispatch(activeSyncTabId);
+    } else {
+      findTargetVideoTab((tab) => {
+        if (!tab) return;
+        activeSyncTabId = tab.id;
+        dispatch(tab.id);
+      });
+    }
+  }
+
   function browserFamily() {
     let scheme = "";
     try {
@@ -651,6 +891,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     else if (updateStatusKey) setUpdateStatus(updateStatusKey);
     if (document.documentElement) document.documentElement.lang = lang || "en";
     if (els.enableBtn && els.enableBtn.title) refreshShortcutHint();
+    renderCaptionSyncUI();
   }
 
   const MODE_ICONS = {
@@ -905,12 +1146,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   checkForUpdates();
   refreshCacheCount();
   refreshEngineStatus();
+  refreshCaptionSync();
   refreshPageHint();
   refreshShortcutHint();
-  setInterval(refreshEngineStatus, 3000);
+  setInterval(() => {
+    refreshEngineStatus();
+    refreshCaptionSync();
+  }, 3000);
   if (chrome?.storage?.onChanged && window.BTE?.CacheStore) {
     let cacheRefresh = null;
     chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes.bteSubtitleOffsetsV1) {
+        refreshCaptionSync();
+      }
       if (area !== "local" || !Object.keys(changes).some(window.BTE.CacheStore.isCacheKey)) return;
       clearTimeout(cacheRefresh);
       cacheRefresh = setTimeout(refreshCacheCount, 300);
@@ -1009,6 +1257,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const panel = document.getElementById(btn.dataset.open);
       if (panel) panel.classList.add("open");
       if (btn.dataset.open === "panelSettings") refreshCacheCount();
+      if (btn.dataset.open === "panelSubtitleSync") refreshCaptionSync();
     })
   );
   document.querySelectorAll("[data-close]").forEach((btn) =>
@@ -1016,6 +1265,35 @@ document.addEventListener("DOMContentLoaded", async () => {
       document.querySelectorAll(".view-panel.open").forEach((p) => p.classList.remove("open"));
     })
   );
+
+  els.syncStepsRow?.querySelectorAll("button[data-sync-delta]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const deltaMs = Number(btn.dataset.syncDelta || 0);
+      if (!Number.isFinite(deltaMs) || deltaMs === 0) return;
+      sendCaptionSyncUpdate({ deltaMs, showHud: true });
+    });
+  });
+  els.syncOffsetSlider?.addEventListener("input", () => {
+    syncPopupSliderProps(els.syncOffsetSlider);
+    const ms = Math.round(Number(els.syncOffsetSlider.value) * 1000);
+    sendCaptionSyncUpdate({ offsetMs: ms, debouncePersist: true, showHud: false }, false);
+  });
+  els.syncOffsetSlider?.addEventListener("change", () => {
+    syncPopupSliderProps(els.syncOffsetSlider);
+    const ms = Math.round(Number(els.syncOffsetSlider.value) * 1000);
+    sendCaptionSyncUpdate({ offsetMs: ms, debouncePersist: false, showHud: true });
+  });
+  els.syncExactInput?.addEventListener("change", () => {
+    const parsed = Number(els.syncExactInput.value);
+    if (!Number.isFinite(parsed)) {
+      renderCaptionSyncUI();
+      return;
+    }
+    sendCaptionSyncUpdate({ offsetMs: Math.round(parsed * 1000), showHud: true });
+  });
+  els.syncResetBtn?.addEventListener("click", () => {
+    sendCaptionSyncUpdate({ reset: true, showHud: true });
+  });
 
   els.areaPage.addEventListener("change", () => persist({ areas: { page: els.areaPage.checked } }));
   els.areaComments.addEventListener("change", () => persist({ areas: { comments: els.areaComments.checked } }));

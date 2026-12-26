@@ -322,6 +322,107 @@
     .ver { font-size: 11px; color: var(--text-dim); font-family: Consolas, monospace; margin-left: auto; }
     .footer-note { font-size: 10px; min-height: 11px; color: var(--text-soft); text-align: center; }
     .footer-note.upd { color: var(--accent); font-weight: 700; }
+
+    .sync-pill {
+      margin-left: 6px; padding: 2px 7px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent);
+      border: 1px solid var(--accent-strong);
+      font-size: 10.5px; font-weight: 700; font-family: Consolas, monospace;
+    }
+    .sync-readout {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 10px 12px 9px; border-bottom: 1px solid var(--border);
+    }
+    .sync-readout-top { display: flex; align-items: center; gap: 8px; }
+    .sync-offset-val {
+      font-size: 22px; font-weight: 700; font-family: Consolas, monospace;
+      color: var(--text); letter-spacing: 0.2px;
+    }
+    .sync-offset-val.active { color: var(--accent); }
+    .sync-dir-badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+      background: var(--bg-2); color: var(--text-soft); border: 1px solid var(--border-strong);
+    }
+    .sync-dir-badge.earlier { background: rgba(70, 165, 255, 0.16); color: #5ab0ff; border-color: rgba(90, 176, 255, 0.4); }
+    .sync-dir-badge.later { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-strong); }
+    .sync-dir-desc { font-size: 11.5px; color: var(--text-soft); }
+    .sync-steps {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px;
+      padding: 9px 12px 4px;
+    }
+    .sync-step-btn {
+      min-height: 28px; padding: 4px 2px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background: var(--bg-2); color: var(--text);
+      font-size: 11px; font-weight: 600; font-family: Consolas, monospace; cursor: pointer;
+      transition: background .12s ease, border-color .12s ease, color .12s ease;
+    }
+    .sync-step-btn:hover:not(:disabled) {
+      background: var(--accent-soft); border-color: var(--accent-strong); color: var(--accent);
+    }
+    .sync-step-btn:disabled { opacity: 0.45; cursor: default; }
+    .sync-step-btn:focus-visible, .sync-range:focus-visible, .sync-exact-input:focus-visible {
+      outline: 2px solid var(--accent-strong); outline-offset: 2px;
+    }
+    .sync-slider-box { padding: 2px 12px 8px; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip-path: inset(50%); white-space: nowrap;
+    }
+    .sync-range {
+      --slider-track-size: 6px;
+      --slider-thumb-size: 16px;
+      --slider-track-color: var(--border-strong);
+      --slider-fill-color: var(--accent);
+      --slider-thumb-color: #ffffff;
+      --attr-min: -15;
+      --attr-max: 15;
+      --control-value: 0;
+      --slider-progress: calc((var(--control-value) - var(--attr-min)) / (var(--attr-max) - var(--attr-min)) * 100%);
+      appearance: none; -webkit-appearance: none;
+      display: block; width: 100%; height: 26px; margin: 0; padding: 0; border: 0;
+      background: transparent; cursor: pointer;
+    }
+    .sync-range::-webkit-slider-runnable-track {
+      height: var(--slider-track-size); border-radius: 999px;
+      background: linear-gradient(to right, var(--slider-fill-color) var(--slider-progress), var(--slider-track-color) var(--slider-progress));
+    }
+    .sync-range::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: var(--slider-thumb-size); height: var(--slider-thumb-size);
+      margin-top: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+      border-radius: 50%; border: 2px solid var(--accent); background: var(--slider-thumb-color);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+    .sync-range::-moz-range-track {
+      height: var(--slider-track-size); border-radius: 999px; background: var(--slider-track-color);
+    }
+    .sync-range::-moz-range-progress {
+      height: var(--slider-track-size); border-radius: 999px; background: var(--slider-fill-color);
+    }
+    .sync-range::-moz-range-thumb {
+      width: var(--slider-thumb-size); height: var(--slider-thumb-size);
+      border-radius: 50%; border: 2px solid var(--accent); background: var(--slider-thumb-color);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+    .sync-range:disabled { opacity: 0.45; cursor: default; }
+    .sync-scale { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-dim); margin-top: -2px; }
+    .sync-exact-input {
+      width: 92px; border: 1px solid var(--border-strong); border-radius: 9px;
+      background: var(--bg-2); color: var(--text); font-size: 13px;
+      font-family: Consolas, monospace; padding: 5px 9px; text-align: right; outline: none;
+    }
+    .sync-exact-input:disabled { opacity: 0.45; }
+    .sync-exact-wrap { display: inline-flex; align-items: center; gap: 6px; }
+    .sync-status-line {
+      font-size: 11px; color: var(--text-soft); padding: 7px 13px 8px;
+      border-top: 1px solid var(--border);
+    }
+    .sync-status-line.ok { color: var(--ok); }
+    .sync-status-line.warn { color: var(--accent); }
+    .sync-reset-btn:disabled { opacity: 0.45; cursor: default; }
+    .sync-reset-btn:disabled:hover { background: var(--accent-soft); color: var(--accent); }
+    .sync-shortcuts-card { padding: 8px 12px; font-size: 11px; color: var(--text-soft); line-height: 1.45; }
+    .sync-shortcuts-title { font-weight: 700; color: var(--text); font-size: 11.5px; margin-bottom: 2px; }
   </style>
 </head>
 <body>
@@ -447,19 +548,76 @@
         </button>
         <button class="menu-row" data-open="panelBilingual">
           <span class="menu-left">
-            <svg class="mi" width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 5h7v7M5 12h7M19 19h-7v-7M19 12h-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg class="mi" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5h7v7M5 12h7M19 19h-7v-7M19 12h-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span data-i18n="bilingualTitle2">Bilingual</span>
           </span>
-          <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="menu-row" id="subtitleSyncMenuRow" data-open="panelSubtitleSync">
+          <span class="menu-left">
+            <svg class="mi" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-i18n="subtitleSync">Subtitle sync</span>
+            <span class="sync-pill" id="syncMenuPill" style="display:none;"></span>
+          </span>
+          <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <button class="menu-row" data-open="panelExtras">
           <span class="menu-left">
-            <svg class="mi" width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/></svg>
+            <svg class="mi" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/></svg>
             <span data-i18n="extrasTitle">Extras</span>
           </span>
-          <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </section>
+    </div>
+
+    <div class="view-panel" id="panelSubtitleSync">
+      <div class="panel-head">
+        <button class="iconbtn" data-close aria-label="Back" data-i18n-aria="back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <span class="panel-title" data-i18n="subtitleSync">Subtitle sync</span>
+        <span class="save-hint" data-panel-hint></span>
+      </div>
+      <div class="panel-body">
+        <div class="hint" data-i18n="subtitleSyncIntro">Adjust subtitle timing if captions are too fast or too slow. Saved per video.</div>
+        <div class="engine-status warn" id="syncNoVideoHint" style="display:none;" data-i18n="syncNoVideo">Open a Bilibili video page to adjust its subtitle timing.</div>
+        <section class="card" id="syncControlCard">
+          <div class="sync-readout">
+            <div class="sync-readout-top">
+              <span class="sync-offset-val" id="syncOffsetDisplay" aria-live="polite">0.0s</span>
+              <span class="sync-dir-badge" id="syncDirectionBadge" data-i18n="syncSynced">Synced</span>
+            </div>
+            <div class="sync-dir-desc" id="syncDirectionDesc" data-i18n="syncDescZero">Original subtitle timing</div>
+          </div>
+          <div class="sync-steps" id="syncStepsRow">
+            <button type="button" class="sync-step-btn" data-sync-delta="-1000" aria-label="Shift subtitles 1.0 seconds earlier">-1.0s</button>
+            <button type="button" class="sync-step-btn" data-sync-delta="-500" aria-label="Shift subtitles 0.5 seconds earlier">-0.5s</button>
+            <button type="button" class="sync-step-btn" data-sync-delta="-100" aria-label="Shift subtitles 0.1 seconds earlier">-0.1s</button>
+            <button type="button" class="sync-step-btn" data-sync-delta="100" aria-label="Shift subtitles 0.1 seconds later">+0.1s</button>
+            <button type="button" class="sync-step-btn" data-sync-delta="500" aria-label="Shift subtitles 0.5 seconds later">+0.5s</button>
+            <button type="button" class="sync-step-btn" data-sync-delta="1000" aria-label="Shift subtitles 1.0 seconds later">+1.0s</button>
+          </div>
+          <div class="sync-slider-box">
+            <label for="syncOffsetSlider" class="sr-only" data-i18n="syncSliderLabel">Timing offset (seconds)</label>
+            <input type="range" id="syncOffsetSlider" class="sync-range" min="-15" max="15" step="0.1" value="0" />
+            <div class="sync-scale" aria-hidden="true"><span>-15s</span><span>0s</span><span>+15s</span></div>
+          </div>
+          <div class="row">
+            <label class="row-label" for="syncExactInput" data-i18n="syncExactLabel">Exact offset (s)</label>
+            <span class="sync-exact-wrap">
+              <input type="number" id="syncExactInput" class="sync-exact-input" min="-600" max="600" step="0.1" value="0.0" />
+              <span class="row-value">s</span>
+            </span>
+          </div>
+          <div class="sync-status-line" id="syncTrackStatus" data-i18n="syncTrackWaiting">Turn on CC subtitles in player to sync</div>
+        </section>
+        <button type="button" class="clear-btn sync-reset-btn" id="syncResetBtn" data-i18n="syncReset" disabled>Reset to 0.0s</button>
+        <section class="card" style="margin-top:10px;">
+          <div class="sync-shortcuts-card">
+            <div class="sync-shortcuts-title" data-i18n="syncShortcutsTitle">Player shortcuts</div>
+            <div data-i18n="syncShortcutsHint">Alt+, / Alt+. (±0.5s) · Alt+Shift+, / . (±0.1s) · Alt+0 (Reset)</div>
+          </div>
+        </section>
+      </div>
     </div>
 
     <div class="view-panel" id="panelExclude">

@@ -4,8 +4,8 @@
   if (window.__bteSubtitleBridgeInstalled) return;
   window.__bteSubtitleBridgeInstalled = true;
 
-  const SUB_URL_RE = /(aisubtitle\.hdslb\.com|\/bfs\/subtitle\/|subtitle[^?]*\.json)/i;
-  const CDN_HOST_RE = /(\.hdslb\.com|\.bilivideo\.com)$/i;
+  const SUB_URL_RE = /(aisubtitle\.hdslb\.com|subtitle\.bilibili\.com|\/bfs\/(?:ai_)?subtitle\/|subtitle[^?]*\.json)/i;
+  const CDN_HOST_RE = /(\.hdslb\.com|\.bilivideo\.com|^subtitle\.bilibili\.com)$/i;
 
   const postedUrls = new Set();
   let lastHref = location.href;
@@ -75,10 +75,15 @@
         }
         const result = originalFetch.apply(this, arguments);
         try {
-          if (url && isSubtitleUrl(normalizeUrl(url)) && result && typeof result.then === "function") {
+          if (result && typeof result.then === "function") {
+            const reqIsSub = !!(url && isSubtitleUrl(normalizeUrl(url)));
             result.then((response) => {
               try {
-                if (response && response.ok) response.clone().text().then((text) => emitBody(url, text), () => {});
+                if (!response || !response.ok) return;
+                const finalUrl = response.url || url;
+                if (!reqIsSub && !isSubtitleUrl(normalizeUrl(finalUrl))) return;
+                emitFetched(finalUrl);
+                response.clone().text().then((text) => emitBody(finalUrl, text), () => {});
               } catch (_error) {
               }
             }, () => {});
@@ -99,14 +104,18 @@
       const hookedOpen = function (method, url) {
         try {
           emitFetched(url);
-          if (isSubtitleUrl(normalizeUrl(url))) {
+          const reqIsSub = isSubtitleUrl(normalizeUrl(url));
+          if (reqIsSub || /subtitle/i.test(String(url || ""))) {
             const xhr = this;
             xhr.addEventListener("load", () => {
               try {
                 if (xhr.status < 200 || xhr.status >= 300) return;
+                const finalUrl = xhr.responseURL || url;
+                if (!reqIsSub && !isSubtitleUrl(normalizeUrl(finalUrl))) return;
+                emitFetched(finalUrl);
                 const type = xhr.responseType;
-                if (type === "" || type === "text") emitBody(url, xhr.responseText);
-                else if (type === "json" && xhr.response) emitBody(url, JSON.stringify(xhr.response));
+                if (type === "" || type === "text") emitBody(finalUrl, xhr.responseText);
+                else if (type === "json" && xhr.response) emitBody(finalUrl, JSON.stringify(xhr.response));
               } catch (_error) {
               }
             });
