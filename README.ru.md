@@ -1,31 +1,27 @@
-# <img src="https://raw.githubusercontent.com/LazyScar/BiliBili-To-English/refs/heads/main/icon128.png" height="50"> BiliBili To English
+# <img src="./icon128.png" height="48" alt="Иконка BiliBili To English"> BiliBili To English
 
-Переводите BiliBili на русский (или другой язык) прямо на странице, в реальном времени.
+Переводите интерфейс, комментарии, данмаку и субтитры Bilibili на русский, английский и ещё 8 языков в реальном времени — с **синхронизацией тайминга субтитров** и **перетаскиванием субтитров мышью**.
 
-[![GitHub release](https://img.shields.io/github/v/release/LazyScar/BiliBili-To-English?label=latest&sort=semver)](https://github.com/LazyScar/BiliBili-To-English/releases)
-[![GitHub release date](https://img.shields.io/github/release-date/LazyScar/BiliBili-To-English)](https://github.com/LazyScar/BiliBili-To-English/releases/latest)
-[![GitHub issues](https://img.shields.io/github/issues/LazyScar/BiliBili-To-English?color=red)](https://github.com/LazyScar/BiliBili-To-English/issues)
-[![GitHub license](https://img.shields.io/github/license/LazyScar/BiliBili-To-English?color=lightgrey)](https://github.com/LazyScar/BiliBili-To-English/blob/main/LICENSE)
+[![GitHub release](https://img.shields.io/github/v/release/siam38/BiliBili-To-English?label=latest&sort=semver)](https://github.com/siam38/BiliBili-To-English/releases)
+[![GitHub release date](https://img.shields.io/github/release-date/siam38/BiliBili-To-English)](https://github.com/siam38/BiliBili-To-English/releases/latest)
+[![GitHub issues](https://img.shields.io/github/issues/siam38/BiliBili-To-English?color=red)](https://github.com/siam38/BiliBili-To-English/issues)
+[![GitHub license](https://img.shields.io/github/license/siam38/BiliBili-To-English?color=lightgrey)](https://github.com/siam38/BiliBili-To-English/blob/main/LICENSE)
 
 <p align="left">
-🇨🇳 <a href="./README.zh-CN.md">简体中文</a> | 🇷🇺 Русский | 🇺🇸 <a href="./README.md">English</a>
+🇺🇸 <a href="./README.md">English</a> | 🇨🇳 <a href="./README.zh-CN.md">简体中文</a> | 🇷🇺 Русский
 </p>
 
 > [!NOTE]
-> **Обновление: 27 октября 2026 г.**
-> 
-> **Bilibili выпустила официальную международную версию** со встроенным автоматическим переводом на английский и другие языки.
-> 
-> Вы можете перейти на неё напрямую по ссылке [bilibili.com/en](https://bilibili.com/en). На данный момент крайне маловероятно, что это расширение всё ещё понадобится. Хотя разработка может возобновиться в будущем, если изменятся требования, на текущий момент проект **больше не поддерживается и не является необходимым**. Спасибо всем за поддержку!
-
+> Активно развиваемый форк оригинального проекта **[LazyScar/BiliBili-To-English](https://github.com/LazyScar/BiliBili-To-English)** (поддержка которого была прекращена автором). В этом репозитории публикуются дальнейшие обновления, инструменты синхронизации субтитров и улучшения.
 
 ---
 
 ## Содержание
 - [Что это делает](#что-это-делает)
+- [Возможности](#возможности)
+- [Синхронизация и перемещение субтитров](#синхронизация-и-перемещение-субтитров)
 - [Установка](#установка)
 - [Скриншоты](#скриншоты)
-- [Возможности](#возможности)
 - [Поддерживаемые языки](#поддерживаемые-языки)
 - [Как это работает](#как-это-работает)
 - [Часто задаваемые вопросы](#часто-задаваемые-вопросы)
@@ -36,37 +32,51 @@
 
 ## Что это делает
 
-Расширение для браузера, переводящее интерфейс, комментарии, названия видео и субтитры BiliBili. Работает в **Chrome, Firefox, Brave, Opera, Edge** и других браузерах на базе Chromium. Установите, выберите язык — переводы появятся автоматически.
+**BiliBili To English** — расширение для **Chrome, Edge, Brave, Opera, Firefox** и других браузеров на базе Chromium, которое автоматически переводит интерфейс Bilibili, заголовки видео, комментарии, данмаку, студию автора и субтитры в реальном времени.
 
-<p align="center">
-  <a href="https://addons.mozilla.org/firefox/addon/bilibili-to-english/">
-    <img src="https://github.com/material-extensions/material-icons-browser-extension/raw/main/assets/firefox-addons.png" height="60">
-  </a>
-  <a href="https://chromewebstore.google.com/detail/bilibili-to-english/difagjkcpcpjmdopoijepnkflhiemcab">
-    <img src="https://github.com/material-extensions/material-icons-browser-extension/raw/main/assets/chrome-web-store.png" height="60">
-  </a>
-</p>
+---
+
+## Возможности
+
+- **Перевод субтитров в реальном времени** — интеллектуальная предзагрузка и перевод китайских CC/AI субтитров во время просмотра.
+- **Синхронизация субтитров для каждого видео** — исправляйте спешащие или отстающие субтитры прямо из панели плеера или окна расширения (`±60с`); сдвиг запоминается отдельно для каждого видео.
+- **Перетаскивание субтитров мышью** — свободно перемещайте переведённые субтитры в любую часть видеоплеера (удобно, если на видео есть встроенный китайский текст).
+- **Перевод всех разделов** — интерфейс, комментарии, лента, данмаку, субтитры и страницы авторов с раздельными переключателями.
+- **Двуязычный режим и обучение** — отображение оригинала и перевода друг под другом или рядом, размытие субтитров до наведения курсора и словарь имён собственных.
+- **7 сервисов перевода с автопереключением** — Google, Microsoft, Yandex (без ключа), а также DeepL, Baidu, Youdao и Naver Papago (с вашим API-ключом) + локальный кэш.
+- **Встроенная проверка обновлений** — уведомляет о новых релизах на [GitHub Releases](https://github.com/siam38/BiliBili-To-English/releases).
+
+---
+
+## Синхронизация и перемещение субтитров
+
+- **Кнопка синхронизации в плеере**: отображается рядом с кнопкой субтитров (и автоматически скрывается на видео без субтитров), корректно выровнена в обычном, широком и полноэкранном режимах.
+- **Точная настройка**: кнопки шага (`±1.0с`, `±0.5с`, `±0.1с`), ползунок `-15с..+15с`, точный ввод (`-60с..+60с`) и сброс в один клик.
+- **Перемещение мышью**: захватите субтитры и перетащите в нужное место (границы плеера соблюдаются, видео не ставится на паузу). **Двойной клик** по субтитрам или кнопка **Сброс поз.** возвращают их вниз по центру.
+
+### Горячие клавиши
+
+| Сочетание | Действие |
+| --- | --- |
+| `Alt + Shift + Y` | Включить / выключить перевод |
+| `Alt + ,` / `Alt + .` | Сдвинуть субтитры раньше / позже на `0.5с` |
+| `Alt + Shift + ,` / `Alt + Shift + .` | Тонкая подстройка на `-0.1с` / `+0.1с` |
+| `Alt + 0` | Сбросить сдвиг субтитров на `0.0с` |
+
+---
 
 ## Установка
 
-### Магазины браузеров
-- **Firefox** – [Mozilla Add‑ons](https://addons.mozilla.org/firefox/addon/bilibili-to-english/)
-- **Chrome** – [Chrome Web Store](https://chromewebstore.google.com/detail/bilibili-to-english/difagjkcpcpjmdopoijepnkflhiemcab)
+### Браузеры Chromium (Chrome, Edge, Brave, Opera)
+1. Скачайте последний архив ZIP со страницы **[Releases](https://github.com/siam38/BiliBili-To-English/releases)** (или через **Code → Download ZIP**) и распакуйте его.
+2. Откройте `chrome://extensions/` и включите **Режим разработчика**.
+3. Нажмите **Загрузить распакованное расширение** и выберите папку с `manifest.json`.
+4. Откройте `bilibili.com`.
 
-### Ручная установка
-
-**Браузеры Chromium (Chrome, Edge, Opera, Brave)**
-1. Скачайте репозиторий как ZIP и распакуйте.
-2. Откройте `chrome://extensions/`, включите режим разработчика.
-3. Нажмите Загрузить распакованное расширение и выберите папку.
-4. После установки режим разработчика можно отключить.
-
-**Firefox**
-1. Скачайте репозиторий как ZIP и распакуйте.
-2. Откройте Firefox и перейдите на `about:debugging#/runtime/this-firefox`.
-3. Нажмите Загрузить временное дополнение….
-4. Выберите любой файл внутри распакованной папки (например, manifest.json).
-5. Расширение останется активным до перезапуска Firefox. Для постоянной установки используйте версию из Mozilla Add‑ons.
+### Firefox
+1. Скачайте и распакуйте ZIP-архив.
+2. Откройте `about:debugging#/runtime/this-firefox`.
+3. Нажмите **Загрузить временное дополнение…** и выберите `manifest.json`.
 
 ---
 
@@ -78,65 +88,39 @@
 
 ---
 
-## Возможности
+## Поддерживаемые языки
 
-- Перевод субтитров в реальном времени при просмотре видео
-- Полный перевод интерфейса (кнопки, меню, информация о видео, страницы авторов/студий)
-- Перевод комментариев — читайте, не покидая страницу
-- Всплывающее окно выбора языка с флагами, доступное из панели инструментов
-- Выбранный язык запоминается автоматически
+- English 🇬🇧 · Français 🇫🇷 · 日本語 🇯🇵 · Русский 🇷🇺 · Tiếng Việt 🇻🇳 · Indonesia 🇮🇩 · 한국어 🇰🇷 · ไทย 🇹🇭 · Português 🇵🇹 · Español 🇪🇸
+
+Чтобы добавить новый язык, см. [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
-## Поддерживаемые языки
-
-- Английский 🇬🇧
-- Французский 🇫🇷
-- Японский 🇯🇵
-- Русский 🇷🇺
-- Вьетнамский 🇻🇳
-- Индонезийский 🇮🇩
-- Корейский 🇰🇷
-- Тайский 🇹🇭
-- Португальский 🇵🇹
-- Испанский 🇪🇸
-
-Чтобы добавить другой язык, см. [CONTRIBUTING.md](CONTRIBUTING.md).
-
 ## Как это работает
 
-В расширение встроен локальный словарь распространённых терминов BiliBili. Если перевода в словаре нет, текст отправляется в онлайн‑сервис перевода (Google, Deepl, Microsoft). Страница обновляется мгновенно, без перезагрузки.
+Расширение использует встроенный словарь терминов Bilibili в сочетании с онлайн-переводчиками (Google, Microsoft, Yandex, DeepL, Baidu, Youdao, Papago). При сбое одного сервиса режим «Авто» автоматически переключается на резервный.
 
 ---
 
 ## Часто задаваемые вопросы
 
-**Что именно переводится?**  
-Элементы интерфейса, субтитры, комментарии, заголовки — практически всё видимое на странице.
+**Почему на некоторых видео нет кнопки синхронизации?**  
+Кнопка показывается только на видео, у которых в плеере Bilibili действительно есть субтитры.
 
-**Почему нужен доступ «ко всем сайтам»?**  
-Расширение должно читать и изменять текст на страницах BiliBili. Разрешение действует только на доменах BiliBili.
-
-**Какие сервисы перевода используются?**  
-Встроенный словарь и публичные API перевода (Google Translate и др.). Настройка не требуется.
-
-**Собираются ли данные?**  
-Личные данные не собираются. Только переводимый текст отправляется в API перевода, он не сохраняется и не отслеживается.
+**Собираются ли личные данные?**  
+Нет. Никакой телеметрии и отслеживания нет — на сервис перевода отправляется только переводимый текст, а настройки и кэш хранятся локально в браузере.
 
 ---
 
 ## Содействие
 
-Приглашаем переводчиков и разработчиков. Подробнее в [CONTRIBUTING.md](CONTRIBUTION.md).
+Приглашаем разработчиков и переводчиков! Подробности в [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
-## Участники
-
-<a href="https://github.com/LazyScar/BiliBili-To-English/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=LazyScar/BiliBili-To-English" />
-</a>
-
 ## Благодарности
 
-Разработано **[LazyScar](https://github.com/LazyScar)** · Вдохновлено работой XilkyTofu · Спасибо всем участникам.
+- **Оригинальный проект**: основано на **[BiliBili-To-English](https://github.com/LazyScar/BiliBili-To-English)** от **[LazyScar](https://github.com/LazyScar)** (лицензия MIT), вдохновлено работой **XilkyTofu** и поддержано всеми участниками оригинального репозитория.
+- **Поддержка и развитие**: **[siam38](https://github.com/siam38)** — **[siam38/BiliBili-To-English](https://github.com/siam38/BiliBili-To-English)**.
+
+Распространяется под лицензией [MIT](./LICENSE).

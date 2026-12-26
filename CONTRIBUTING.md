@@ -19,7 +19,8 @@ translation/
   engines/                 one file per service + throttle.js (shared pacing)
 dom/DomTranslator.js       page scanning and text replacement
 captions/
-  CaptionManager.js        subtitle translation
+  CaptionManager.js        subtitle translation, offset engine, draggable overlay
+  SubtitleSyncUI.js        player-bar sync popover, HUD toast, keyboard shortcuts
   subtitleBridge.js        runs in the page world to find subtitle URLs
 languages/                 dictionaries + popup interface strings
 ```
@@ -55,8 +56,9 @@ CORS-blocked. Send `{ type: "bte:bgFetch", payload: { url, method, headers, body
    - `manifest.json` → `content_scripts[0].js`
    - `popup.html` → the `<script>` list at the bottom
 
-4. Add the popup interface strings to `languages/popupI18n.js`. Every key present in `en` must exist
-   for your language, and `{v}` / `{name}` placeholders must survive translation.
+4. Add the popup interface strings to `languages/popupI18n.js` and the player sync popover strings
+   to `SYNC_TEXT` in `captions/SubtitleSyncUI.js`. Every key present in `en` must exist for your
+   language, and `{v}` / `{n}` / `{s}` / `{name}` placeholders must survive translation.
 
 5. Check the engines map your code correctly. Google, Microsoft and Yandex accept plain ISO codes.
    The others use their own: `toDeepLLang` (`PT-PT`), `toBaiduLang` (`spa`), `toYoudaoLang`
@@ -81,7 +83,8 @@ list and icons, and `manifest.json`.
 
 - Reload the extension and refresh an open BiliBili tab
 - Check a video page and a feed page: page text, comments, and subtitles
-- Switch language and confirm the page and popup both follow
+- Check subtitle timing sync (normal & fullscreen), dragging subtitles, and a video without subtitles
+- Switch language and confirm the page, sync UI, and popup all follow
 - Check the console, and the service worker's console via **Inspect views: service worker** — every
   engine except Google logs there, not in the page
 - Keep the change focused, and say what you tested

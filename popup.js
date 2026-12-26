@@ -13,9 +13,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   let updateStatusKey = "";
 
   const UPDATE_INFO_KEY = "bteUpdateInfoV1";
-  const GITHUB_RELEASE_API = "https://api.github.com/repos/LazyScar/BiliBili-To-English/releases/latest";
-  const GITHUB_RELEASE_PAGE = "https://github.com/LazyScar/BiliBili-To-English/releases/latest";
-  const FIREFOX_ADDON_PAGE = "https://addons.mozilla.org/en-US/firefox/addon/bilibili-to-english/";
+  const GITHUB_REPO_URL = "https://github.com/siam38/BiliBili-To-English";
+  const GITHUB_RELEASE_API = "https://api.github.com/repos/siam38/BiliBili-To-English/releases/latest";
+  const GITHUB_RELEASE_PAGE = "https://github.com/siam38/BiliBili-To-English/releases/latest";
 
   const els = {
     appVersion: document.getElementById("appVersion"),
@@ -1116,6 +1116,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           Accept: "application/vnd.github+json",
         },
       });
+      if (response.status === 404) {
+        await setCachedUpdateInfo({
+          tag: `v${localVersion}`,
+          checkedAt: now,
+        });
+        applyUpdateUI(`v${localVersion}`);
+        return;
+      }
       if (!response.ok) throw new Error(`GitHub release check failed (${response.status})`);
       const data = await response.json();
       const tag = String(data?.tag_name || "").trim();
@@ -1346,16 +1354,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     showHint(I18N.hintCacheCleared || "Cache cleared");
   });
 
-  els.githubBtn.addEventListener("click", () => openLink("https://github.com/LazyScar/BiliBili-To-English"));
-  els.docsBtn.addEventListener("click", () => openLink("https://github.com/LazyScar/BiliBili-To-English#readme"));
+  els.githubBtn.addEventListener("click", () => openLink(GITHUB_REPO_URL));
+  els.docsBtn.addEventListener("click", () => openLink(`${GITHUB_REPO_URL}#readme`));
   els.updateBtn.addEventListener("click", () => {
-    openLink(isFirefox() ? FIREFOX_ADDON_PAGE : GITHUB_RELEASE_PAGE);
+    openLink(GITHUB_RELEASE_PAGE);
   });
   els.verNew?.addEventListener("click", () => {
-    openLink(isFirefox() ? FIREFOX_ADDON_PAGE : GITHUB_RELEASE_PAGE);
+    openLink(GITHUB_RELEASE_PAGE);
   });
   els.updateBannerGo?.addEventListener("click", () => {
-    openLink(isFirefox() ? FIREFOX_ADDON_PAGE : GITHUB_RELEASE_PAGE);
+    openLink(GITHUB_RELEASE_PAGE);
   });
   els.updateBannerClose?.addEventListener("click", () => {
     updateDismissed = true;

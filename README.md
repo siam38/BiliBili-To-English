@@ -1,34 +1,29 @@
-# <img src="https://raw.githubusercontent.com/LazyScar/BiliBili-To-English/refs/heads/main/icon128.png" height="50"> BiliBili To English
+# <img src="./icon128.png" height="48" alt="BiliBili To English icon"> BiliBili To English
 
-Translate BiliBili into English (or another language) right on the page, in real time.
+Translate Bilibili's interface, comments, danmaku, and video subtitles into English (and 9 other languages) in real time — with **per-video subtitle timing sync** and **draggable subtitles**.
 
-[![GitHub release](https://img.shields.io/github/v/release/LazyScar/BiliBili-To-English?label=latest&sort=semver)](https://github.com/LazyScar/BiliBili-To-English/releases)
-[![GitHub release date](https://img.shields.io/github/release-date/LazyScar/BiliBili-To-English)](https://github.com/LazyScar/BiliBili-To-English/releases/latest)
-[![GitHub issues](https://img.shields.io/github/issues/LazyScar/BiliBili-To-English?color=red)](https://github.com/LazyScar/BiliBili-To-English/issues)
-[![GitHub license](https://img.shields.io/github/license/LazyScar/BiliBili-To-English?color=lightgrey)](https://github.com/LazyScar/BiliBili-To-English/blob/main/LICENSE)
+[![GitHub release](https://img.shields.io/github/v/release/siam38/BiliBili-To-English?label=latest&sort=semver)](https://github.com/siam38/BiliBili-To-English/releases)
+[![GitHub release date](https://img.shields.io/github/release-date/siam38/BiliBili-To-English)](https://github.com/siam38/BiliBili-To-English/releases/latest)
+[![GitHub issues](https://img.shields.io/github/issues/siam38/BiliBili-To-English?color=red)](https://github.com/siam38/BiliBili-To-English/issues)
+[![GitHub license](https://img.shields.io/github/license/siam38/BiliBili-To-English?color=lightgrey)](https://github.com/siam38/BiliBili-To-English/blob/main/LICENSE)
 
 <p align="left">
-🇨🇳 <a href="./README.zh-CN.md">简体中文</a> | 🇷🇺 <a href="./README.ru.md">Русский</a> | 🇺🇸 English
+🇺🇸 English | 🇨🇳 <a href="./README.zh-CN.md">简体中文</a> | 🇷🇺 <a href="./README.ru.md">Русский</a>
 </p>
 
-> [!NOTE] 
-> **Update: October 27, 2026**
-> 
-> **Bilibili has released an official global version** with built-in auto-translation for English and other languages. 
-> 
-> You can access it directly at [bilibili.com/en](https://bilibili.com/en). As of right now, it is highly unlikely that this extension will still be needed. While development might resume in the future if requirements change, it is currently **no longer maintained or necessary**. Thank you for all your support!
-
-
+> [!NOTE]
+> Actively maintained and expanded fork of **[LazyScar/BiliBili-To-English](https://github.com/LazyScar/BiliBili-To-English)** (which was archived/discontinued by its original author). This repository hosts ongoing updates, subtitle sync tools, draggable captions, and future improvements.
 
 ---
 
 ## Contents
 - [What it does](#what-it-does)
+- [Features](#features)
+- [Subtitle Timing Sync & Draggable Captions](#subtitle-timing-sync--draggable-captions)
 - [Installation](#installation)
 - [Screenshots](#screenshots)
-- [Features](#features)
-- [Supported languages](#supported-languages)
-- [How it works](#how-it-works)
+- [Supported Languages](#supported-languages)
+- [How It Works](#how-it-works)
 - [FAQ](#faq)
 - [Contributing](#contributing)
 - [Credits](#credits)
@@ -37,37 +32,58 @@ Translate BiliBili into English (or another language) right on the page, in real
 
 ## What it does
 
-Browser extension that translates the BiliBili interface, comments, video titles, and subtitles. Works on **Chrome, Firefox, Brave, Opera, Edge** and other Chromium‑based browsers. Install, choose a language, and browse — translations appear automatically.
+**BiliBili To English** is a browser extension for **Chrome, Edge, Brave, Opera, Firefox**, and other Chromium-based browsers that translates Bilibili (`bilibili.com`) automatically on the fly — including UI menus, video titles, comments, danmaku, creator/studio dashboards, and live CC subtitles.
 
-<p align="center">
-  <a href="https://addons.mozilla.org/firefox/addon/bilibili-to-english/">
-    <img src="https://github.com/material-extensions/material-icons-browser-extension/raw/main/assets/firefox-addons.png" height="60">
-  </a>
-  <a href="https://chromewebstore.google.com/detail/bilibili-to-english/difagjkcpcpjmdopoijepnkflhiemcab">
-    <img src="https://github.com/material-extensions/material-icons-browser-extension/raw/main/assets/chrome-web-store.png" height="60">
-  </a>
-</p>
+---
+
+## Features
+
+- **Real-time subtitle translation** — Translates Chinese CC/AI subtitles while watching videos with smart lookahead prefetching.
+- **Per-video subtitle timing sync** — Fix early or delayed Bilibili subtitles live right from the video player bar or extension popup (`±60s`), automatically remembered per video.
+- **Draggable subtitles** — Click and drag translated captions anywhere inside the video frame (ideal for moving translated text away from burned-in Chinese text).
+- **Full page & area translation** — Translates page UI, video details, comments, dynamic feed, danmaku, and Creator/Studio pages, with per-area toggles.
+- **Bilingual & learning modes** — Display original Chinese stacked or side-by-side with translations, plus optional caption blur (reveal on hover) and Wikidata proper-noun lookup.
+- **7 translation engines with auto-fallback** — Google, Microsoft, Yandex (no key needed) plus DeepL, Baidu, Youdao, and Naver Papago (with your own API key), backed by local caching.
+- **10 supported languages** — Instant language switching from the toolbar popup with automatic preference saving.
+- **Built-in update notifications** — Checks [GitHub Releases](https://github.com/siam38/BiliBili-To-English/releases) automatically so you always know when a new version is available.
+
+---
+
+## Subtitle Timing Sync & Draggable Captions
+
+Some Bilibili videos have subtitles that run slightly ahead of or behind the audio.
+
+- **In-player Sync button**: Appears next to Bilibili's `Subtitles` control (and automatically hides on videos that have no subtitles). Works seamlessly in normal, web-fullscreen, and fullscreen modes.
+- **Fine & coarse controls**: Quick step buttons (`-1.0s`, `-0.5s`, `-0.1s`, `+0.1s`, `+0.5s`, `+1.0s`), `-15s` to `+15s` slider, exact offset input (`-60s` to `+60s`), and one-click **Reset**.
+- **Saved per video**: Each video remembers its own timing offset automatically (also controllable from **Popup → Subtitle sync**).
+- **Drag anywhere**: Grab the translated subtitle with your mouse to move it anywhere inside the player without toggling playback. Your custom position stays clamped inside the player and persists across videos. **Double-click** the subtitle or click **Reset pos** to snap it back to bottom-center.
+
+### Keyboard Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Alt + Shift + Y` | Toggle translation on / off |
+| `Alt + ,` / `Alt + .` | Shift subtitles `-0.5s` earlier / `+0.5s` later |
+| `Alt + Shift + ,` / `Alt + Shift + .` | Fine-tune subtitles `-0.1s` / `+0.1s` |
+| `Alt + 0` | Reset subtitle timing offset to `0.0s` |
+
+---
 
 ## Installation
 
-### Browser stores
-- **Firefox** – [Mozilla Add‑ons](https://addons.mozilla.org/firefox/addon/bilibili-to-english/)
-- **Chrome** – [Chrome Web Store](https://chromewebstore.google.com/detail/bilibili-to-english/difagjkcpcpjmdopoijepnkflhiemcab)
+### Chromium Browsers (Chrome, Edge, Brave, Opera)
+1. Download the latest release ZIP from **[Releases](https://github.com/siam38/BiliBili-To-English/releases)** (or click **Code → Download ZIP** on this repository) and extract it.
+2. Open `chrome://extensions/` (or `edge://extensions/` / `brave://extensions/`) and enable **Developer mode**.
+3. Click **Load unpacked** and select the extracted folder containing `manifest.json`.
+4. Open `bilibili.com` and enjoy!
 
-### Manual
+### Firefox
+1. Download and extract the ZIP from **[Releases](https://github.com/siam38/BiliBili-To-English/releases)**.
+2. Open `about:debugging#/runtime/this-firefox`.
+3. Click **Load Temporary Add-on…** and select `manifest.json` inside the extracted folder.
 
-**Chromium browsers (Chrome, Edge, Opera, Brave)**
-1. Download the repository as a ZIP and extract it.
-2. Go to `chrome://extensions/`, enable Developer mode.
-3. Click Load unpacked and select the extracted folder.
-4. You can disable Developer mode afterwards.
-
-**Firefox**
-1. Download the repository as a ZIP and extract it.
-2. Open Firefox and go to `about:debugging#/runtime/this-firefox`.
-3. Click Load Temporary Add‑on….
-4. Select any file inside the extracted folder (e.g. manifest.json).
-5. The extension will remain active until you restart Firefox. For permanent installation, use the Mozilla Add‑ons version.
+> [!TIP]
+> When a new version is published on this repository, the extension popup will notify you with a direct link to the latest release. Replace the extracted folder contents and click **Reload** in `chrome://extensions/`.
 
 ---
 
@@ -76,20 +92,6 @@ Browser extension that translates the BiliBili interface, comments, video titles
 | Homepage | Video page | Comments | Creator/Studio |
 | :--: | :--: | :--: | :--: |
 | <img height="100" src="https://github.com/user-attachments/assets/75418edd-e1e4-4006-9db1-2c75c4328df7" /> | <img height="100" src="https://github.com/user-attachments/assets/05240571-4f36-4362-bc53-5ad8e86b70e8" /> | <img height="100" src="https://github.com/user-attachments/assets/f67bffbd-77ae-4b7c-a21f-b1ff3af3e6d0" /> | <img height="100" src="https://github.com/user-attachments/assets/fd405262-df4f-4f3e-955b-00e1856c6d64" /> |
-
----
-
-## Features
-
-- Real‑time subtitle translation while watching videos
-- Full interface translation (buttons, menus, video info, creator/studio pages)
-- Comment area translation — read without leaving the page
-- Bilingual mode, shows the original Chinese next to the translation
-- Dates and "x minutes ago" shown in your language
-- Google, Microsoft, Yandex, DeepL, Baidu, Youdao and Papago (the last four need your own API key)
-- Alt+Shift+Y to turn translation on/off
-- Popup language picker with flag icons, accessible from the toolbar
-- Language preference remembered automatically
 
 ---
 
@@ -106,47 +108,41 @@ Browser extension that translates the BiliBili interface, comments, video titles
 - Português 🇵🇹
 - Español 🇪🇸
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) to add another.
+Want to add another language? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
-## How it works
+## How It Works
 
-The extension uses a local dictionary for frequent BiliBili terms. If a term isn’t found, it sends the text to an online translation API (Google, Microsoft, DeepL and others). If one doesn't work it tries another. The page updates in real time — no reload required.
+The extension combines built-in dictionaries for common Bilibili UI terms with online translation engines (Google, Microsoft, Yandex, DeepL, Baidu, Youdao, Papago). If one engine fails or rate-limits, Auto mode automatically falls back to another. Subtitle timing sync intercepts track cues in real time and renders a synchronized, draggable caption layer aligned with video playback.
 
 ---
 
 ## FAQ
 
-**What is translated?**  
-UI elements, video subtitles, comments, titles — basically everything visible on the page.
+**What gets translated?**  
+Bilibili UI controls, video titles/descriptions, subtitles, comments, dynamic feeds, danmaku, and Creator/Studio pages. You can enable or disable individual areas in **Popup → Translate areas**.
 
-**Why “access to all sites”?**  
-It needs to read and modify BiliBili pages to replace text. Permission is only active on BiliBili domains.
+**Why doesn't the Sync button appear on some videos?**  
+The Sync button only appears on videos that actually have subtitles available in Bilibili's player, keeping the control bar clean on videos without captions.
 
-**Which translation services are used?**  
-A built‑in dictionary plus public translation APIs (Google Translate, etc.). No setup needed.
+**Google Translate keeps rate-limiting?**  
+Switch **Service** to **Auto** in the popup so the extension automatically rotates to Microsoft or Yandex when needed.
 
-**Google Translate keeps failing?**  
-Google sometimes blocks you for a while if too much gets translated. Set the service to Auto and it will switch to another one.
-
-**Is data collected?**  
-No personal data is ever collected. Only the text you translate is sent to the translation API; it isn’t stored or tracked.
+**Is any personal data collected?**  
+No. No analytics, tracking, or personal data collection exist. Only the text being translated is sent to your chosen translation engine, and settings/caches stay strictly local in your browser storage.
 
 ---
 
 ## Contributing
 
-Translators and developers are welcome. See [CONTRIBUTION.md](CONTRIBUTING.md).
+Bug reports, feature ideas, language dictionaries, and pull requests are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup and project layout.
 
 ---
 
-## Contributors
-
-<a href="https://github.com/LazyScar/BiliBili-To-English/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=LazyScar/BiliBili-To-English" />
-</a>
-
 ## Credits
 
-Developed by **[LazyScar](https://github.com/LazyScar)** · Inspired by XilkyTofu’s work · Thanks to all contributors.
+- **Original Project**: Based on **[BiliBili-To-English](https://github.com/LazyScar/BiliBili-To-English)** created by **[LazyScar](https://github.com/LazyScar)** (MIT License), originally inspired by **XilkyTofu**'s work and supported by all upstream contributors.
+- **Maintained & Upgraded by**: **[siam38](https://github.com/siam38)** at **[siam38/BiliBili-To-English](https://github.com/siam38/BiliBili-To-English)**.
+
+Licensed under the [MIT License](./LICENSE).

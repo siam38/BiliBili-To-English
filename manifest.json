@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "BiliBili To English",
-  "version": "2.1.0",
-  "description": "Translate BiliBili content to multiple languages including English, French, Russian and more.",
-  "author": "LazyScar",
+  "version": "2.2.0",
+  "description": "Translate BiliBili interface, comments, danmaku, and subtitles in real time, with per-video subtitle timing sync and draggable captions.",
+  "author": "siam38 (fork of LazyScar)",
+  "homepage_url": "https://github.com/siam38/BiliBili-To-English",
   "permissions": [
     "storage",
     "activeTab",
@@ -113,7 +114,7 @@
   ],
   "browser_specific_settings": {
     "gecko": {
-      "id": "bilibili-translator@bilibili.com",
+      "id": "bilibili-to-english@siam38.github.io",
       "strict_min_version": "128.0",
       "data_collection_permissions": {
         "required": [
