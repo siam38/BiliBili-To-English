@@ -609,7 +609,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       els.syncResetBtn.disabled = !canSync || ms === 0;
     }
     if (els.syncResetPosBtn) {
-      els.syncResetPosBtn.style.display = isVideo && lastCaptionSync.hasCustomPosition ? "block" : "none";
+      els.syncResetPosBtn.style.display = canSync && ms !== 0 && lastCaptionSync.hasCustomPosition ? "block" : "none";
     }
     if (els.syncTrackStatus) {
       if (!isVideo) {

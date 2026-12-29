@@ -793,7 +793,7 @@
       }
       if (this.els.resetPosBtn) {
         this.els.resetPosBtn.textContent = this.t("resetPos");
-        this.els.resetPosBtn.hidden = !state.hasCustomPosition;
+        this.els.resetPosBtn.hidden = ms === 0 || !state.hasCustomPosition;
       }
       this.els.shortcutsEl.textContent = this.t("shortcuts");
     }

@@ -856,7 +856,7 @@
     }
 
     shouldUseSyncOverlay() {
-      return this.subtitleOffsetMs !== 0 || !!this.subtitlePosition;
+      return this.subtitleOffsetMs !== 0;
     }
 
     hasSubtitlesAvailable() {
@@ -1365,9 +1365,15 @@
       if (this.syncOverlayWrap) {
         this.syncOverlayWrap.classList.remove("bte-subtitle-sync-active");
       }
+      document.querySelectorAll(".bte-subtitle-sync-active").forEach((el) => {
+        el.classList.remove("bte-subtitle-sync-active");
+      });
       if (this.syncOverlayLayer && this.syncOverlayLayer.parentNode) {
         this.syncOverlayLayer.parentNode.removeChild(this.syncOverlayLayer);
       }
+      document.querySelectorAll('.bte-sync-subtitle-layer[data-bte-owned="1"]').forEach((el) => {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      });
       this.syncOverlayWrap = null;
       this.syncOverlayLayer = null;
       this.syncOverlayPos = null;
