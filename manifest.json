@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BiliBili To English",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Translate BiliBili interface, comments, danmaku, and subtitles in real time, with per-video subtitle timing sync and draggable captions.",
   "author": "siam38 (fork of LazyScar)",
   "homepage_url": "https://github.com/siam38/BiliBili-To-English",
